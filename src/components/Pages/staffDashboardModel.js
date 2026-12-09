@@ -13,6 +13,9 @@ export const STATUS_TONES = {
     gray: { label: "還沒開始使用", short: "還沒開始" }
 };
 
+// 顏色篩選按鈕的順序：需要關心的放前面。
+export const TONE_ORDER_KEYS = ["red", "yellow", "gray", "green"];
+
 // 色塊下方的時間要和燈號用同一個時間，否則會出現綠色卻寫「32 天前」。
 export const getStatusReferenceTime = student => student?.last_active_at || student?.last_login_at || null;
 
