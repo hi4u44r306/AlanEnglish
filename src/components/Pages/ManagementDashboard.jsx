@@ -10,6 +10,16 @@ import {
 import { listWeeklyOptOuts, reenableWeeklyReport } from "../../services/guardianWeeklyUnsubscribeService";
 import "./css/ManagementDashboard.scss";
 import "./css/ManagementActivity.scss";
+import "./css/StaffDashboardBoard.scss";
+import {
+    STATUS_TONES,
+    buildStaffFunctionGroups,
+    countTones,
+    filterStaffFunctionGroups,
+    getStatusTone,
+    getStudentClass,
+    groupStudentsByClass
+} from "./staffDashboardModel";
 
 const formatDateTime = value => {
     if (!value) return "—";
@@ -71,6 +81,10 @@ function ManagementDashboard() {
     const [noticeStudent, setNoticeStudent] = useState(null);
     const [noticeLoadingId, setNoticeLoadingId] = useState(null);
     const [noticeMessage, setNoticeMessage] = useState("");
+    const [classFilter, setClassFilter] = useState("all");
+    const [viewMode, setViewMode] = useState("board");
+    const [functionQuery, setFunctionQuery] = useState("");
+    const [selectedStudentId, setSelectedStudentId] = useState(null);
 
     const isAdmin = role === "admin";
     const reportPath = isAdmin ? "/admin/reports" : "/teacher/reports";
@@ -112,7 +126,25 @@ function ManagementDashboard() {
         fetchDashboardData();
     }, [fetchDashboardData]);
 
+    const functionGroups = useMemo(() => buildStaffFunctionGroups({ isAdmin }), [isAdmin]);
+    const visibleFunctionGroups = useMemo(
+        () => filterStaffFunctionGroups(functionGroups, functionQuery),
+        [functionGroups, functionQuery]
+    );
+
+    const classTabs = useMemo(() => groupStudentsByClass(students).map(group => ({
+        code: group.code,
+        count: group.students.length
+    })), [students]);
+
+    const classStudents = useMemo(() => (
+        classFilter === "all" ? students : students.filter(student => getStudentClass(student) === classFilter)
+    ), [students, classFilter]);
+
+    const toneCounts = useMemo(() => countTones(classStudents), [classStudents]);
+
     const stats = useMemo(() => {
+        const students = classStudents;
         const inactive7 = students.filter(student => {
             const days = student.status?.inactive_days;
             return days !== null && days >= 7;
@@ -129,12 +161,12 @@ function ManagementDashboard() {
             inactive30,
             never
         };
-    }, [students]);
+    }, [classStudents]);
 
     const filteredStudents = useMemo(() => {
         const keyword = searchText.trim().toLowerCase();
 
-        return students.filter(student => {
+        return classStudents.filter(student => {
             const matchKeyword = !keyword || [student.name, student.email, student.class]
                 .filter(Boolean)
                 .some(value => String(value).toLowerCase().includes(keyword));
@@ -150,7 +182,17 @@ function ManagementDashboard() {
             if (filter === "conversation") return !student.conversation?.completed;
             return true;
         });
-    }, [students, searchText, filter]);
+    }, [classStudents, searchText, filter]);
+
+    const boardGroups = useMemo(() => groupStudentsByClass(filteredStudents), [filteredStudents]);
+    const selectedStudent = students.find(student => student.id === selectedStudentId) || null;
+
+    const openGuardianFromBoard = student => {
+        setViewMode("list");
+        setSearchText(student.name || "");
+        setSelectedStudentId(null);
+        openGuardianEditor(student);
+    };
 
     const openGuardianEditor = student => {
         const guardian = student.guardian || {};
@@ -259,9 +301,46 @@ function ManagementDashboard() {
                 <div>
                     <span className="management-eyebrow">{isAdmin ? "Admin Dashboard" : "Teacher Dashboard"}</span>
                     <h1>{studentProfile?.name || (isAdmin ? "Admin" : "Teacher")}，歡迎回來</h1>
-                    <p>查看學生最後登入、實際活躍與學習狀況，快速找到需要提醒的學生。</p>
+                    <p>用顏色一眼看出每位學生最近有沒有學習，也可以在下方直接找到要用的功能。</p>
                 </div>
                 <Link to={reportPath} className="management-primary-link">📊 每週學習報告</Link>
+            </section>
+
+            <section className="management-panel staff-function-panel" aria-labelledby="staff-function-title">
+                <div className="staff-function-heading">
+                    <div>
+                        <span>QUICK FIND</span>
+                        <h2 id="staff-function-title">常用功能</h2>
+                    </div>
+                    <input
+                        type="search"
+                        value={functionQuery}
+                        onChange={event => setFunctionQuery(event.target.value)}
+                        placeholder="找功能：例如 作業、登入卡、點名"
+                        aria-label="搜尋後台功能"
+                    />
+                </div>
+                {visibleFunctionGroups.length > 0 ? (
+                    <div className="staff-function-groups">
+                        {visibleFunctionGroups.map(group => (
+                            <div className="staff-function-group" key={group.key}>
+                                <h3>{group.title}</h3>
+                                <ul>
+                                    {group.items.map(item => (
+                                        <li key={item.to}>
+                                            <Link to={item.to} className="staff-function-link">
+                                                <strong>{item.label}</strong>
+                                                <span>{item.description}</span>
+                                            </Link>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </div>
+                        ))}
+                    </div>
+                ) : (
+                    <p className="staff-function-empty">找不到「{functionQuery.trim()}」相關的功能，換個說法試試，例如「學生」或「教材」。</p>
+                )}
             </section>
 
             {loading ? (
@@ -270,6 +349,23 @@ function ManagementDashboard() {
                 <div className="management-state management-error">{errorMessage}</div>
             ) : (
                 <>
+                    {classTabs.length > 0 && (
+                        <nav className="staff-class-tabs" aria-label="選擇班級">
+                            {[{ code: "all", count: students.length }, ...classTabs].map(tab => (
+                                <button
+                                    key={tab.code}
+                                    type="button"
+                                    className={classFilter === tab.code ? "active" : ""}
+                                    aria-pressed={classFilter === tab.code}
+                                    onClick={() => { setClassFilter(tab.code); setSelectedStudentId(null); }}
+                                >
+                                    {tab.code === "all" ? "全部班級" : tab.code === "未分班" ? "未分班" : `${tab.code} 班`}
+                                    <small>{tab.count}</small>
+                                </button>
+                            ))}
+                        </nav>
+                    )}
+
                     <section className="dashboard-stat-grid">
                         <div className="dashboard-stat-card">
                             <span>學生總數</span>
@@ -294,9 +390,15 @@ function ManagementDashboard() {
                             <div>
                                 <span>STUDENT ACTIVITY</span>
                                 <h2>學生學習狀況</h2>
-                                <p>最後登入是帳密登入時間；最後活躍則會持續追蹤學生實際打開 Alan English 的時間。</p>
+                                <p>點學生色塊可以看學習摘要、提醒家長；想看完整表格請切換到「清單」。</p>
                             </div>
-                            <button type="button" className="activity-refresh-button" onClick={fetchDashboardData}>重新整理</button>
+                            <div className="staff-view-actions">
+                                <div className="staff-view-toggle" role="group" aria-label="顯示方式">
+                                    <button type="button" className={viewMode === "board" ? "active" : ""} aria-pressed={viewMode === "board"} onClick={() => setViewMode("board")}>色塊</button>
+                                    <button type="button" className={viewMode === "list" ? "active" : ""} aria-pressed={viewMode === "list"} onClick={() => { setViewMode("list"); setSelectedStudentId(null); }}>清單</button>
+                                </div>
+                                <button type="button" className="activity-refresh-button" onClick={fetchDashboardData}>重新整理</button>
+                            </div>
                         </div>
 
                         <div className="activity-filter-bar">
@@ -319,6 +421,80 @@ function ManagementDashboard() {
 
                         {noticeMessage && <div className="activity-inline-message">{noticeMessage}</div>}
 
+                        {viewMode === "board" && (
+                            <div className="staff-board">
+                                <ul className="staff-tone-legend" aria-label="顏色說明">
+                                    {Object.entries(STATUS_TONES).map(([tone, info]) => (
+                                        <li key={tone}><i className={`staff-tone-swatch tone-${tone}`} aria-hidden="true" />{info.label}<strong>{toneCounts[tone]}</strong></li>
+                                    ))}
+                                </ul>
+
+                                {boardGroups.map(group => (
+                                    <section className="staff-board-class" key={group.code} aria-label={`${group.code} 學生`}>
+                                        <h3>{group.code === "未分班" ? "未分班" : `${group.code} 班`}<span>{group.students.length} 人</span></h3>
+                                        <ul className="staff-board-grid">
+                                            {group.students.map(student => {
+                                                const tone = getStatusTone(student);
+                                                return (
+                                                    <li key={student.id}>
+                                                        <button
+                                                            type="button"
+                                                            className={`staff-student-tile tone-${tone} ${selectedStudentId === student.id ? "selected" : ""}`}
+                                                            aria-pressed={selectedStudentId === student.id}
+                                                            aria-label={`${student.name}，${STATUS_TONES[tone].label}`}
+                                                            onClick={() => setSelectedStudentId(previous => (previous === student.id ? null : student.id))}
+                                                        >
+                                                            <strong>{student.name}</strong>
+                                                            <span>{tone === "gray" ? STATUS_TONES.gray.short : relativeText(student.last_learning_at || student.last_active_at)}</span>
+                                                        </button>
+                                                    </li>
+                                                );
+                                            })}
+                                        </ul>
+                                    </section>
+                                ))}
+
+                                {selectedStudent && (() => {
+                                    const tone = getStatusTone(selectedStudent);
+                                    const conversation = selectedStudent.conversation;
+                                    const guardianReady = Boolean(selectedStudent.guardian?.email && selectedStudent.guardian?.notification_enabled);
+                                    return (
+                                        <div className={`staff-student-detail tone-${tone}`} role="region" aria-label={`${selectedStudent.name} 學習摘要`}>
+                                            <div className="staff-student-detail-head">
+                                                <div>
+                                                    <strong>{selectedStudent.name}</strong>
+                                                    <span>{getStudentClass(selectedStudent) === "未分班" ? "未分班" : `${getStudentClass(selectedStudent)} 班`} · {STATUS_TONES[tone].label}</span>
+                                                </div>
+                                                <button type="button" className="staff-detail-close" aria-label="關閉學習摘要" onClick={() => setSelectedStudentId(null)}>×</button>
+                                            </div>
+                                            <dl className="staff-student-detail-facts">
+                                                <div><dt>最後登入</dt><dd title={formatDateTime(selectedStudent.last_login_at)}>{relativeText(selectedStudent.last_login_at)}</dd></div>
+                                                <div><dt>最後學習</dt><dd title={formatDateTime(selectedStudent.last_learning_at)}>{relativeText(selectedStudent.last_learning_at)}</dd></div>
+                                                <div><dt>聽力完成</dt><dd>{selectedStudent.listening?.completed || 0} 首</dd></div>
+                                                <div><dt>Conversation</dt><dd>{conversation?.completed_steps || 0} / {conversation?.total_steps || 9}</dd></div>
+                                            </dl>
+                                            <div className="staff-student-detail-actions">
+                                                <Link to={`${reportPath}?student=${selectedStudent.id}`}>每週報告</Link>
+                                                <button
+                                                    type="button"
+                                                    className="reminder-button"
+                                                    disabled={!guardianReady || noticeLoadingId === selectedStudent.id}
+                                                    onClick={() => prepareReminder(selectedStudent)}
+                                                >
+                                                    {noticeLoadingId === selectedStudent.id ? "準備中..." : "提醒家長"}
+                                                </button>
+                                                <button type="button" onClick={() => openGuardianFromBoard(selectedStudent)}>
+                                                    {guardianReady ? "家長資料" : "＋ 設定家長"}
+                                                </button>
+                                            </div>
+                                            {!guardianReady && <small className="reminder-disabled-note">{selectedStudent.guardian?.email ? "家長資料尚未允許寄送提醒" : "設定家長 Email 後才能寄提醒"}</small>}
+                                        </div>
+                                    );
+                                })()}
+                            </div>
+                        )}
+
+                        {viewMode === "list" && (
                         <div className="management-table-wrap">
                             <table className="management-table student-activity-table">
                                 <thead>
@@ -441,6 +617,8 @@ function ManagementDashboard() {
                                 </tbody>
                             </table>
                         </div>
+
+                        )}
 
                         {filteredStudents.length === 0 && <div className="management-empty">沒有符合條件的學生。</div>}
                     </section>
