@@ -67,15 +67,15 @@ describe("StudentNotifications", () => {
         window.removeEventListener("ae:notifications-read", listener);
     });
 
-    it("opens the related friends page when a social notification is clicked", async () => {
+    it("opens the assignments page when an assignment notification is clicked", async () => {
         getStudentNotifications.mockReset();
         getStudentNotifications.mockResolvedValue({
             notifications: [{
                 id: 12,
-                notification_type: "social",
-                title: "新的好友邀請",
-                body: "Amy 想加你為好友",
-                metadata: { friendship_id: 5 },
+                notification_type: "assignment",
+                title: "新的班級作業",
+                body: "老師發布了新的聽力作業",
+                metadata: { target_path: "/student/assignments" },
                 created_at: "2026-09-23T03:00:00.000Z",
                 read_at: null
             }],
@@ -87,16 +87,39 @@ describe("StudentNotifications", () => {
             <MemoryRouter initialEntries={["/student/notifications"]}>
                 <Routes>
                     <Route path="/student/notifications" element={<StudentNotifications />} />
-                    <Route path="/student/friends" element={<h1>好友與戰績</h1>} />
+                    <Route path="/student/assignments" element={<h1>班級作業</h1>} />
                 </Routes>
             </MemoryRouter>
         );
 
-        const notificationLink = await screen.findByRole("link", { name: /新的好友邀請/ });
+        const notificationLink = await screen.findByRole("link", { name: /新的班級作業/ });
         fireEvent.click(notificationLink);
 
-        expect(await screen.findByRole("heading", { name: "好友與戰績" })).toBeInTheDocument();
+        expect(await screen.findByRole("heading", { name: "班級作業" })).toBeInTheDocument();
         await waitFor(() => expect(markStudentNotificationRead).toHaveBeenCalledWith({ uid: "student-1" }, 12));
+    });
+
+    // 「好友與戰績」頁已在 #521 收掉（/student/friends 轉到我的進度），好友通知只顯示、不再是連結。
+    it("shows a friend notification without linking to the retired friends page", async () => {
+        getStudentNotifications.mockReset();
+        getStudentNotifications.mockResolvedValue({
+            notifications: [{
+                id: 13,
+                notification_type: "social",
+                title: "新的好友邀請",
+                body: "Amy 想加你為好友",
+                metadata: { friendship_id: 5, target_path: "/student/friends" },
+                created_at: "2026-09-23T03:00:00.000Z",
+                read_at: null
+            }],
+            has_more: false,
+            next_before: null
+        });
+
+        render(<MemoryRouter><StudentNotifications /></MemoryRouter>);
+
+        expect(await screen.findByText("新的好友邀請")).toBeInTheDocument();
+        expect(screen.queryByRole("link", { name: /新的好友邀請/ })).not.toBeInTheDocument();
     });
 
     it("keeps device notification settings out of the notification inbox", async () => {
