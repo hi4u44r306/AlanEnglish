@@ -27,6 +27,15 @@ export const getStatusTone = student => {
     return "gray";
 };
 
+// 色塊一律顯示中文名：name 欄位有人是中文、有人是英文。
+// 後端還沒回傳 chinese_name（舊版 learning-activity）時退回 name。
+export const getDisplayName = student => String(student?.chinese_name || "").trim() || student?.name || "";
+
+export const getSecondaryName = student => {
+    const english = String(student?.english_name || "").trim();
+    return english && english !== getDisplayName(student) ? english : "";
+};
+
 export const getStudentClass = student => {
     const value = String(student?.class || "").trim().toUpperCase();
     return ACADEMY_CLASSES.includes(value) ? value : UNASSIGNED_CLASS;
@@ -45,7 +54,7 @@ export const groupStudentsByClass = students => {
             code,
             students: [...list].sort((a, b) => (
                 TONE_ORDER[getStatusTone(a)] - TONE_ORDER[getStatusTone(b)]
-                || String(a.name || "").localeCompare(String(b.name || ""), "zh-Hant")
+                || getDisplayName(a).localeCompare(getDisplayName(b), "zh-Hant")
             ))
         }));
 };

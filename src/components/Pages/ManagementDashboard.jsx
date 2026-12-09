@@ -17,6 +17,8 @@ import {
     buildStaffFunctionGroups,
     countTones,
     filterStaffFunctionGroups,
+    getDisplayName,
+    getSecondaryName,
     getStatusReferenceTime,
     getStatusTone,
     getStudentClass,
@@ -254,7 +256,7 @@ function ManagementDashboard() {
         <div className="guardian-editor">
             <div className="guardian-editor-heading">
                 <div>
-                    <strong>{student.name}｜家長聯絡資料</strong>
+                    <strong>{getDisplayName(student)}｜家長聯絡資料</strong>
                     <span>儲存可收信的 Email，供學習提醒使用。</span>
                 </div>
             </div>
@@ -303,10 +305,10 @@ function ManagementDashboard() {
         const classCode = getStudentClass(student);
         const guardianReady = Boolean(student.guardian?.email && student.guardian?.notification_enabled);
         return (
-            <div className={`staff-student-detail tone-${tone}`} role="region" aria-label={`${student.name} 學習摘要`}>
+            <div className={`staff-student-detail tone-${tone}`} role="region" aria-label={`${getDisplayName(student)} 學習摘要`}>
                 <div className="staff-student-detail-head">
                     <div>
-                        <strong>{student.name}</strong>
+                        <strong>{getDisplayName(student)}{getSecondaryName(student) && <small>{getSecondaryName(student)}</small>}</strong>
                         <span>{classCode === "未分班" ? "未分班" : `${classCode} 班`} · {STATUS_TONES[tone].label}</span>
                     </div>
                     <button type="button" className="staff-detail-close" aria-label="關閉學習摘要" onClick={() => setSelectedStudentId(null)}>×</button>
@@ -423,10 +425,10 @@ function ManagementDashboard() {
                                                 type="button"
                                                 className={`staff-student-tile tone-${tone} ${selectedStudentId === student.id ? "selected" : ""}`}
                                                 aria-pressed={selectedStudentId === student.id}
-                                                aria-label={`${student.name}，${STATUS_TONES[tone].label}`}
+                                                aria-label={`${getDisplayName(student)}，${STATUS_TONES[tone].label}`}
                                                 onClick={() => selectStudent(student.id)}
                                             >
-                                                <strong>{student.name}</strong>
+                                                <strong>{getDisplayName(student)}</strong>
                                                 <span>{tone === "gray" ? STATUS_TONES.gray.short : relativeText(getStatusReferenceTime(student))}</span>
                                             </button>
                                         </li>
@@ -443,7 +445,7 @@ function ManagementDashboard() {
                 <div className="guardian-reminder-modal-backdrop" onClick={() => setNoticeDraft(null)} role="presentation">
                     <div className="guardian-reminder-modal" onClick={event => event.stopPropagation()} role="dialog" aria-modal="true">
                         <span>GUARDIAN REMINDER</span>
-                        <h2>提醒 {noticeStudent.name} 的家長</h2>
+                        <h2>提醒 {getDisplayName(noticeStudent)} 的家長</h2>
                         <label>
                             <span>寄送至</span>
                             <input value={noticeDraft.email || ""} readOnly />

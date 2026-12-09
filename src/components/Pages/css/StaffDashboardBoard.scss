@@ -285,6 +285,13 @@ $tone-gray: #8a94a6;
         display: block;
         font-size: 1.1rem;
         font-weight: 700;
+
+        small {
+            margin-left: 8px;
+            color: var(--ae-text-muted, #5b6785);
+            font-size: .85rem;
+            font-weight: 600;
+        }
     }
 
     span {

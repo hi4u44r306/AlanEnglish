@@ -161,4 +161,22 @@ describe("ManagementDashboard", () => {
         fireEvent.change(search, { target: { value: "會員" } });
         expect(screen.getByText(/找不到，換個說法試試/)).toBeInTheDocument();
     });
+
+    test("色塊一律顯示中文名，英文名放在摘要；沒有中文名時退回原本名字", async () => {
+        const { students } = await getTeacherStudentActivity();
+        getTeacherStudentActivity.mockResolvedValue({ students: [
+            { ...students[0], id: 201, name: "Cody Yang", chinese_name: "楊可迪", english_name: "Cody Yang" },
+            { ...students[0], id: 202, name: "林小雨", chinese_name: null, english_name: null }
+        ] });
+        render(<MemoryRouter><ManagementDashboard /></MemoryRouter>);
+
+        const tile = await screen.findByRole("button", { name: "楊可迪，還沒開始使用" });
+        expect(tile).toHaveTextContent("楊可迪");
+        expect(tile).not.toHaveTextContent("Cody");
+        expect(screen.getByRole("button", { name: "林小雨，還沒開始使用" })).toBeInTheDocument();
+
+        fireEvent.click(tile);
+        const detail = screen.getByRole("region", { name: "楊可迪 學習摘要" });
+        expect(detail).toHaveTextContent("Cody Yang");
+    });
 });

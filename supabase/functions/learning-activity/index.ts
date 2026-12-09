@@ -388,7 +388,8 @@ Deno.serve(async (req: Request) => {
       const [studentsResult, progressResult, guardiansResult, listeningResult] = await Promise.all([
         scoped(admin
           .from("students")
-          .select("id, name, email, class, plan, created_at, last_login_at, last_active_at, last_learning_at")
+          // chinese_name／english_name：管理首頁色塊統一顯示中文名（name 有人是中文、有人是英文）。
+          .select("id, name, chinese_name, english_name, email, class, plan, created_at, last_login_at, last_active_at, last_learning_at")
           .eq("role", "student"), "id")
           .order("name", { ascending: true }),
         scoped(admin

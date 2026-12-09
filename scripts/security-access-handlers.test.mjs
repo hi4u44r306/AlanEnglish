@@ -310,6 +310,18 @@ test("learning-activity: E1 teacher is refused for an E7 student; admin is allow
     assert.deepEqual(adminDashboard.students.map(student => student.id).sort(), [101, 107]);
 });
 
+test("learning-activity: dashboard returns chinese_name / english_name for the staff home tiles", async () => {
+    // 管理首頁色塊統一顯示中文名；假資料庫不會依欄位篩選，所以同時檢查查詢欄位。
+    const source = readFileSync(new URL("learning-activity/index.ts", FUNCTIONS_ROOT), "utf8");
+    assert.match(source, /\.select\("id, name, chinese_name, english_name, email, class,/);
+    const tables = academyTables();
+    tables.students[2].chinese_name = "王小明";
+    const call = await loadHandler("learning-activity", fakeDb(tables));
+    const [student] = (await (await call({ action: "teacher_dashboard" }, TEACHER)).json()).students;
+    assert.equal(student.chinese_name, "王小明");
+    assert.equal(student.english_name, "Amy Wang");
+});
+
 test("weekly-report: E1 teacher only lists and reports E1 students; admin can open E7", async () => {
     const db = fakeDb(academyTables());
     const call = await loadHandler("weekly-report", db);
