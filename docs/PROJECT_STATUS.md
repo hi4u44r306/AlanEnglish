@@ -1,12 +1,12 @@
 # Alan English 專案狀態
 
-### 學生登入卡 QR 不過期（2026-12-09，分支 `fix/student-login-card-no-expiry`；**尚未合併、尚未部署**）
+### 學生登入卡 QR 不過期（2026-12-09，PR #687 已合併（`cd5ab023`）；`academy-student-manager` v64 已部署）
 
 - 擁有者決定拿掉學生登入卡 QR code 的 30 天期限（10/30 印的 38 張已於 11/29 過期，學生掃了不能用）。
 - 只改 `academy-student-manager` 的 `getActivationRecord`：學生（`role = student`）不檢查 `expires_at`；老師／管理員的啟用連結仍 30 天。新增安全規則：學生在卡片發出後自己改過密碼（`password_changed_at > token.created_at`），舊卡 QR 失效。一次性、重新發卡作廢舊卡維持不變。`expires_at` 欄位仍照寫（必填），沒有 migration。
 - 正式資料影響（上線後）：過期未用的 38 張中 36 張恢復可用；2 張（學生已自己改密碼）維持不能用；4 張未過期的不受影響。
 - 驗證：`node --test scripts/security-access-handlers.test.mjs` 17 項通過；新測試用舊版程式跑會失敗（確認測得到）。
-- 屬於登入／身分核心修改：部署前需擁有者同意；合併後從 main 部署 `academy-student-manager`，部署前先比對線上版本、部署後逐檔比對。回復：重新部署前一版。
+- 擁有者同意後上線：部署前線上版本與合併前 main 逐檔相同；部署為 v64 後逐檔比對全部相同；`verify_jwt` 仍為 false；不存在的連結回 404、未登入請求回 401；部署後日誌沒有錯誤。尚未用實體過期卡實測（資料庫只存雜湊，需學生實際掃卡）。原規則：合併後從 main 部署 `academy-student-manager`，部署前先比對線上版本、部署後逐檔比對。回復：重新部署前一版。
 
 ### 管理首頁精簡版（2026-12-09，PR #685 已合併（`6c1b522c`）並上線；`learning-activity` v56 已部署）
 
