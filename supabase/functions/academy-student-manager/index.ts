@@ -96,6 +96,8 @@ const MAX_BODY_BYTES = 512 * 1024;
 const MAX_PREVIEW_ROWS = 200;
 const MAX_BATCH_ROWS = 25;
 const INVITATION_TTL_HOURS = 30 * 24;
+// 啟用連結的 expires_at 欄位必填，仍照寫 30 天；但學生的登入卡 QR code 不檢查期限（擁有者 2026-12-09 決定：
+// 卡上的帳號＋臨時密碼本來就沒有期限，QR 過期只會讓學生掃了不能用）。老師／管理員帳號的啟用連結仍是 30 天。
 const STUDENT_ACTIVATION_TTL_HOURS = 30 * 24;
 const ACADEMY_LOGIN_DOMAIN = "login.alanenglish.com.tw";
 const ACTIVATION_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -2114,16 +2116,25 @@ const getActivationRecord = async (
     const tokenHash = await hashInvitationToken(token);
     const { data, error } = await admin
         .from("academy_student_activation_tokens")
-        .select("id,student_id,expires_at,used_at,revoked_at,students!academy_student_activation_tokens_student_id_fkey!inner(id,name,chinese_name,english_name,firebase_uid,login_username,authentication_method,account_status)")
+        .select("id,student_id,expires_at,used_at,revoked_at,created_at,students!academy_student_activation_tokens_student_id_fkey!inner(id,name,chinese_name,english_name,firebase_uid,login_username,authentication_method,account_status,role,password_changed_at)")
         .eq("token_hash", tokenHash)
         .maybeSingle();
     if (error) throw new HttpError(500, "ACTIVATION_LOOKUP_FAILED", "目前無法確認啟用資料");
     if (!data?.id) throw new HttpError(404, "ACTIVATION_NOT_FOUND", "啟用連結不存在或已失效");
     if (data.revoked_at || data.used_at) throw new HttpError(409, "ACTIVATION_ALREADY_USED", "這份啟用資料已使用或已失效");
-    if (new Date(data.expires_at).getTime() <= Date.now()) {
-        throw new HttpError(410, "ACTIVATION_EXPIRED", "啟用期限已過，請向老師重新領取登入卡");
-    }
     const student = Array.isArray(data.students) ? data.students[0] : data.students;
+    // 學生登入卡不過期；只有老師／管理員的啟用連結保留期限。仍是一次性，重新發卡會讓舊卡失效。
+    // 沒有期限後，學生若已用卡上臨時密碼登入並自己改過密碼，舊卡的 QR 也要失效，
+    // 否則撿到舊卡的人隨時都能重設這個帳號的密碼。
+    const changedAt = student?.password_changed_at ? new Date(student.password_changed_at).getTime() : NaN;
+    const issuedAt = new Date(data.created_at).getTime();
+    if (Number.isFinite(changedAt) && Number.isFinite(issuedAt) && changedAt > issuedAt) {
+        throw new HttpError(409, "ACTIVATION_ALREADY_USED", "這個帳號已經設定過密碼，請用帳號和自己的密碼登入；忘記密碼請用卡上的復原碼");
+    }
+    const expiryApplies = student?.role !== "student";
+    if (expiryApplies && new Date(data.expires_at).getTime() <= Date.now()) {
+        throw new HttpError(410, "ACTIVATION_EXPIRED", "啟用期限已過，請向管理員重新領取啟用連結");
+    }
     if (
         !student?.firebase_uid
         || student.authentication_method !== "academy_username"
@@ -2131,7 +2142,7 @@ const getActivationRecord = async (
     ) {
         throw new HttpError(409, "ACTIVATION_ACCOUNT_UNAVAILABLE", "這個學生帳號目前無法啟用");
     }
-    return { ...data, student };
+    return { ...data, student, expiryApplies };
 };
 
 const previewStudentActivation = async (
@@ -2150,7 +2161,7 @@ const previewStudentActivation = async (
             english_name: record.student.english_name,
             username: record.student.login_username
         },
-        expires_at: record.expires_at
+        expires_at: record.expiryApplies ? record.expires_at : null
     });
 };
 

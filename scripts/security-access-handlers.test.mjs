@@ -322,6 +322,40 @@ test("learning-activity: dashboard returns chinese_name / english_name for the s
     assert.equal(student.english_name, "Amy Wang");
 });
 
+// 學生登入卡 QR code 不過期（擁有者 2026-12-09 決定）；老師／管理員的啟用連結仍是 30 天；用過或重新發卡仍失效。
+test("academy-student-manager: expired student login card still opens; staff link, used card and self-changed password do not", async () => {
+    const { createHash } = await import("node:crypto");
+    const hash = token => createHash("sha256").update(token).digest("hex");
+    const person = (id, role, password_changed_at = null) => ({ id, name: `p${id}`, chinese_name: "王小明", english_name: "Amy", firebase_uid: `uid-${id}`, login_username: `user${id}`, authentication_method: "academy_username", account_status: "active", role, password_changed_at });
+    const issued = "2025-12-01T00:00:00Z";
+    const longAgo = "2026-01-01T00:00:00Z";
+    const db = fakeDb({
+        academy_student_activation_tokens: [
+            { id: 1, student_id: 201, token_hash: hash("student-old-card"), expires_at: longAgo, used_at: null, revoked_at: null, created_at: issued, students: person(201, "student") },
+            { id: 2, student_id: 202, token_hash: hash("teacher-old-link"), expires_at: longAgo, used_at: null, revoked_at: null, created_at: issued, students: person(202, "teacher") },
+            { id: 3, student_id: 203, token_hash: hash("student-used-card"), expires_at: longAgo, used_at: "2026-02-01T00:00:00Z", revoked_at: null, created_at: issued, students: person(203, "student") },
+            { id: 4, student_id: 204, token_hash: hash("student-reissued-card"), expires_at: "2099-01-01T00:00:00Z", used_at: null, revoked_at: "2026-03-01T00:00:00Z", created_at: issued, students: person(204, "student") },
+            // 用臨時密碼登入後自己改過密碼：舊卡 QR 不能再拿來重設密碼
+            { id: 5, student_id: 205, token_hash: hash("student-self-changed"), expires_at: longAgo, used_at: null, revoked_at: null, created_at: issued, students: person(205, "student", "2026-01-05T00:00:00Z") },
+            // 改過密碼之後老師才重新發的新卡：可以用
+            { id: 6, student_id: 206, token_hash: hash("student-new-card-after-change"), expires_at: longAgo, used_at: null, revoked_at: null, created_at: "2026-02-01T00:00:00Z", students: person(206, "student", "2026-01-05T00:00:00Z") }
+        ]
+    });
+    const call = await loadHandler("academy-student-manager", db);
+    const preview = token => call({ action: "preview_student_activation", token });
+
+    const ok = await preview("student-old-card");
+    assert.equal(ok.status, 200);
+    const body = await ok.json();
+    assert.equal(body.student.username, "user201");
+    assert.equal(body.expires_at, null);
+    assert.equal((await preview("teacher-old-link")).status, 410);
+    assert.equal((await preview("student-used-card")).status, 409);
+    assert.equal((await preview("student-reissued-card")).status, 409);
+    assert.equal((await preview("student-self-changed")).status, 409);
+    assert.equal((await preview("student-new-card-after-change")).status, 200);
+});
+
 test("weekly-report: E1 teacher only lists and reports E1 students; admin can open E7", async () => {
     const db = fakeDb(academyTables());
     const call = await loadHandler("weekly-report", db);
