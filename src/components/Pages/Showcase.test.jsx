@@ -12,10 +12,11 @@ describe("Showcase", () => {
         render(<MemoryRouter><Showcase /></MemoryRouter>);
 
         expect(screen.getByRole("heading", { name: "英文班教材與聽力音檔" })).toBeInTheDocument();
-        expect(screen.getByRole("heading", { name: "AI 口說大挑戰" })).toBeInTheDocument();
-        expect(screen.getByRole("heading", { name: "完整學習歷程與獎勵" })).toBeInTheDocument();
-        expect(screen.getByText(/AI 答題、口說通關與班級作業都會跟著帳號保存/)).toBeInTheDocument();
-        expect(screen.getByText("10×")).toBeInTheDocument();
+        // 首頁在 #508 精簡後只留三項核心功能，名稱改為「口說大挑戰」。
+        expect(screen.getByRole("heading", { name: "老師發布的班級作業" })).toBeInTheDocument();
+        expect(screen.getByRole("heading", { name: "口說大挑戰" })).toBeInTheDocument();
+        expect(screen.getByRole("heading", { name: "課堂延伸到家裡，進步看得見。" })).toBeInTheDocument();
+        expect(screen.getByText("老師可以追蹤學習歷程與完成狀態")).toBeInTheDocument();
     });
 
     it("presents a product introduction without trial, plan, add-on, or store promotion", () => {
@@ -32,6 +33,6 @@ describe("Showcase", () => {
         screen.getAllByRole("link", { name: /已有帳號？登入/ }).forEach(link => expect(link).toHaveAttribute("href", "/login"));
         // 公開首頁的主要入口是免費試一課，登入放在次要按鈕。
         screen.getAllByRole("link", { name: /免費試一課/ }).forEach(link => expect(link).toHaveAttribute("href", "/try"));
-        expect(screen.getByRole("heading", { name: "AI 口說大挑戰" })).toBeInTheDocument();
+        expect(screen.getByRole("heading", { name: "口說大挑戰" })).toBeInTheDocument();
     });
 });

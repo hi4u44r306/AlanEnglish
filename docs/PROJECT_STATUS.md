@@ -1,5 +1,12 @@
 # Alan English 專案狀態
 
+### 修正 3 項過時測試（2026-12-09，分支 `fix/stale-showcase-notification-tests`）
+
+- 只改測試，網站程式沒動。原因是畫面早已改版、測試還照舊內容找：首頁 #508 把「AI 口說大挑戰」改名「口說大挑戰」並拿掉「完整學習歷程與獎勵」區塊；#521 收掉「好友與戰績」頁，好友通知不再是連結。
+- 改為檢查現行首頁標題；通知測試改用作業通知驗證「點通知會開到對的頁面並標示已讀」，另加一項確認好友通知不會連到已收掉的頁面。
+- 驗證：`src/components/Pages` 82 組、671 項全部通過。
+- 已知未處理：桌機使用者選單仍有「好友與戰績」項目（點了會轉到我的進度），後端仍會送好友通知。
+
 ### 學生登入卡 QR 不過期（2026-12-09，PR #687 已合併（`cd5ab023`）；`academy-student-manager` v64 已部署）
 
 - 擁有者決定拿掉學生登入卡 QR code 的 30 天期限（10/30 印的 38 張已於 11/29 過期，學生掃了不能用）。
@@ -15,7 +22,7 @@
 - 擁有者要求色塊統一顯示中文名（`name` 有人中文、有人英文）：`learning-activity` 的 teacher_dashboard 多讀 `chinese_name, english_name`（只加讀取欄位，沒有寫入、權限範圍不變）；前端用 `chinese_name`，沒有時退回 `name`，所以新前端搭舊後端仍正常（顯示原本名字）。正式資料 E1–E7 共 53 位學生都有中文名。部署前先下載線上 v55，與合併前的 main 逐檔相同（沒有遺漏的線上修改）；從 main 用 CLI 部署為 v56，部署後下載逐檔比對 4 檔全部相同；未登入請求回 401、`verify_jwt` 仍為 false；部署後後端日誌只有 200（與一次刻意的 401）。回復：重新部署 v55 的程式（合併前 main）即可。
 - 檔案：`ManagementDashboard.jsx`、`staffDashboardModel.js`、`css/StaffDashboardBoard.scss`（只由管理首頁載入；`ManagementDashboard.scss` 其他頁共用，未改）、`supabase/functions/learning-activity/index.ts`。沒有資料庫修改。
 - 驗證：`node --test scripts/security-access-handlers.test.mjs` 16 項通過（新增中文名欄位檢查）；`ManagementDashboard.test.jsx` 8 項通過（新增中文名顯示）（家長提醒、家長 Email 唯讀、週報取消提示、首次填家長、班級與顏色篩選、功能搜尋與老師權限）；ESLint 通過。本機登入管理員後的寬度檢查見 PR 說明。**老師帳號只用自動測試驗證。**
-- 上線驗收：Cloudflare Workers Build 成功；正式站的程式已含新首頁與中文名處理；本機（接正式後端）管理員首頁 53 個色塊全部顯示中文名。擁有者的 Chrome 未登入正式站，所以**正式網址的登入後畫面尚未親眼確認**。合併前 `CI=true npm run build` 成功；`src/components/Pages` 測試 670 項中 3 項失敗（`Showcase`、`StudentNotifications`，和這次修改的檔案無關，尚未處理）。
+- 上線驗收：Cloudflare Workers Build 成功；正式站的程式已含新首頁與中文名處理；本機（接正式後端）管理員首頁 53 個色塊全部顯示中文名。擁有者的 Chrome 未登入正式站，所以**正式網址的登入後畫面尚未親眼確認**。合併前 `CI=true npm run build` 成功；`src/components/Pages` 測試 670 項中 3 項失敗（`Showcase`、`StudentNotifications`；已於同日修正，見下方）。
 - 同日查明：批次建立的登入卡 QR code 有效 30 天、只能用一次、重新發卡會讓舊卡失效。10/30 印的 38 張已於 11/29 全部過期（其中 2 位已用臨時密碼登入並改過密碼）。
 - 下一步（第二步，要改後端，需擁有者同意）：學生掃到過期卡時的提示改清楚；管理首頁標出「登入卡快過期／已過期」的學生。
 
