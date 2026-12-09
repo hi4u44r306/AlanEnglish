@@ -46,23 +46,24 @@ $tone-gray: #8a94a6;
 
 .staff-function-groups {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-    gap: 18px;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 14px 20px;
 }
 
 .staff-function-group {
     min-width: 0;
 
     h3 {
-        margin: 0 0 8px;
+        margin: 0 0 6px;
         color: var(--ae-text-muted, #5b6785);
-        font-size: .85rem;
+        font-size: .82rem;
         font-weight: 700;
     }
 
     ul {
-        display: grid;
-        gap: 8px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
         margin: 0;
         padding: 0;
         list-style: none;
@@ -70,29 +71,19 @@ $tone-gray: #8a94a6;
 }
 
 .staff-function-link {
-    display: block;
+    display: inline-flex;
+    align-items: center;
     min-height: 44px;
-    padding: 10px 12px;
+    padding: 0 14px;
     border: 1px solid var(--ae-border, #e5eaf1);
-    border-radius: 12px;
+    border-radius: 999px;
     background: var(--ae-surface-muted, #f6f8fc);
     color: inherit;
+    font-size: .9rem;
+    font-weight: 700;
     text-decoration: none;
+    white-space: nowrap;
     transition: border-color .15s ease, background .15s ease;
-
-    strong {
-        display: block;
-        font-size: .95rem;
-        font-weight: 700;
-    }
-
-    span {
-        display: block;
-        margin-top: 2px;
-        color: var(--ae-text-muted, #6b7280);
-        font-size: .8rem;
-        line-height: 1.4;
-    }
 
     &:hover,
     &:focus-visible {
@@ -264,13 +255,16 @@ $tone-gray: #8a94a6;
     cursor: pointer;
     transition: transform .12s ease, box-shadow .12s ease;
 
+    // 英文全名在手機上常超過一行：最多換兩行，不截成「Andy Li ...」。
     strong {
-        display: block;
+        display: -webkit-box;
         overflow: hidden;
-        font-size: .95rem;
+        font-size: .92rem;
         font-weight: 700;
-        text-overflow: ellipsis;
-        white-space: nowrap;
+        line-height: 1.25;
+        overflow-wrap: anywhere;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
     }
 
     span {
@@ -304,7 +298,8 @@ $tone-gray: #8a94a6;
     border: 1px solid var(--ae-border, #e5eaf1);
     border-left: 6px solid $tone-gray;
     border-radius: 0 16px 16px 0;
-    background: var(--ae-surface, #fff);
+    margin-top: 12px;
+    background: var(--ae-surface-muted, #f8fafd);
 
     &.tone-green { border-left-color: $tone-green; }
     &.tone-yellow { border-left-color: $tone-yellow; }
@@ -409,10 +404,6 @@ $tone-gray: #8a94a6;
         input {
             width: 100%;
         }
-    }
-
-    .staff-function-groups {
-        grid-template-columns: 1fr;
     }
 
     .staff-student-detail-facts {

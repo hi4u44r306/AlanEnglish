@@ -4,13 +4,17 @@
 export const ACADEMY_CLASSES = ["E1", "E3", "E5", "E7"];
 export const UNASSIGNED_CLASS = "未分班";
 
-// 後端狀態：normal(0–6 天) / warning(7–13) / concern(14–29) / critical(30+) / never / unknown
+// 後端狀態（learning-activity）依「最後使用網站」判斷：最後活躍時間，沒有就用最後登入時間。
+// normal(0–6 天) / warning(7–13) / concern(14–29) / critical(30+) / never / unknown
 export const STATUS_TONES = {
-    green: { label: "這週有學習", short: "有學習" },
-    yellow: { label: "一週沒學習", short: "一週沒學" },
-    red: { label: "兩週以上沒學習", short: "兩週以上" },
+    green: { label: "這週有使用", short: "有使用" },
+    yellow: { label: "一週沒使用", short: "一週沒使用" },
+    red: { label: "兩週以上沒使用", short: "兩週以上" },
     gray: { label: "還沒開始使用", short: "還沒開始" }
 };
+
+// 色塊下方的時間要和燈號用同一個時間，否則會出現綠色卻寫「32 天前」。
+export const getStatusReferenceTime = student => student?.last_active_at || student?.last_login_at || null;
 
 export const getStatusTone = student => {
     const code = student?.status?.code;

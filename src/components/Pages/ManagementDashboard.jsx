@@ -16,6 +16,7 @@ import {
     buildStaffFunctionGroups,
     countTones,
     filterStaffFunctionGroups,
+    getStatusReferenceTime,
     getStatusTone,
     getStudentClass,
     groupStudentsByClass
@@ -295,13 +296,52 @@ function ManagementDashboard() {
         }
     };
 
+    const renderStudentDetail = () => {
+        if (!selectedStudent) return null;
+        const tone = getStatusTone(selectedStudent);
+        const conversation = selectedStudent.conversation;
+        const guardianReady = Boolean(selectedStudent.guardian?.email && selectedStudent.guardian?.notification_enabled);
+        return (
+            <div className={`staff-student-detail tone-${tone}`} role="region" aria-label={`${selectedStudent.name} 學習摘要`}>
+                <div className="staff-student-detail-head">
+                    <div>
+                        <strong>{selectedStudent.name}</strong>
+                        <span>{getStudentClass(selectedStudent) === "未分班" ? "未分班" : `${getStudentClass(selectedStudent)} 班`} · {STATUS_TONES[tone].label}</span>
+                    </div>
+                    <button type="button" className="staff-detail-close" aria-label="關閉學習摘要" onClick={() => setSelectedStudentId(null)}>×</button>
+                </div>
+                <dl className="staff-student-detail-facts">
+                    <div><dt>最後使用</dt><dd title={formatDateTime(getStatusReferenceTime(selectedStudent))}>{relativeText(getStatusReferenceTime(selectedStudent))}</dd></div>
+                    <div><dt>最後學習</dt><dd title={formatDateTime(selectedStudent.last_learning_at)}>{relativeText(selectedStudent.last_learning_at)}</dd></div>
+                    <div><dt>聽力完成</dt><dd>{selectedStudent.listening?.completed || 0} 首</dd></div>
+                    <div><dt>Conversation</dt><dd>{conversation?.completed_steps || 0} / {conversation?.total_steps || 9}</dd></div>
+                </dl>
+                <div className="staff-student-detail-actions">
+                    <Link to={`${reportPath}?student=${selectedStudent.id}`}>每週報告</Link>
+                    <button
+                        type="button"
+                        className="reminder-button"
+                        disabled={!guardianReady || noticeLoadingId === selectedStudent.id}
+                        onClick={() => prepareReminder(selectedStudent)}
+                    >
+                        {noticeLoadingId === selectedStudent.id ? "準備中..." : "提醒家長"}
+                    </button>
+                    <button type="button" onClick={() => openGuardianFromBoard(selectedStudent)}>
+                        {guardianReady ? "家長資料" : "＋ 設定家長"}
+                    </button>
+                </div>
+                {!guardianReady && <small className="reminder-disabled-note">{selectedStudent.guardian?.email ? "家長資料尚未允許寄送提醒" : "設定家長 Email 後才能寄提醒"}</small>}
+            </div>
+        );
+    };
+
     return (
         <div className="management-page">
             <section className="management-hero">
                 <div>
                     <span className="management-eyebrow">{isAdmin ? "Admin Dashboard" : "Teacher Dashboard"}</span>
                     <h1>{studentProfile?.name || (isAdmin ? "Admin" : "Teacher")}，歡迎回來</h1>
-                    <p>用顏色一眼看出每位學生最近有沒有學習，也可以在下方直接找到要用的功能。</p>
+                    <p>用顏色一眼看出每位學生最近有沒有使用網站，也可以直接搜尋要用的功能。</p>
                 </div>
                 <Link to={reportPath} className="management-primary-link">📊 每週學習報告</Link>
             </section>
@@ -328,9 +368,8 @@ function ManagementDashboard() {
                                 <ul>
                                     {group.items.map(item => (
                                         <li key={item.to}>
-                                            <Link to={item.to} className="staff-function-link">
-                                                <strong>{item.label}</strong>
-                                                <span>{item.description}</span>
+                                            <Link to={item.to} className="staff-function-link" title={item.description}>
+                                                {item.label}
                                             </Link>
                                         </li>
                                     ))}
@@ -390,7 +429,7 @@ function ManagementDashboard() {
                             <div>
                                 <span>STUDENT ACTIVITY</span>
                                 <h2>學生學習狀況</h2>
-                                <p>點學生色塊可以看學習摘要、提醒家長；想看完整表格請切換到「清單」。</p>
+                                <p>顏色依學生最後使用網站的時間；點色塊可以看學習摘要、提醒家長。想看完整表格請切換到「清單」。</p>
                             </div>
                             <div className="staff-view-actions">
                                 <div className="staff-view-toggle" role="group" aria-label="顯示方式">
@@ -445,52 +484,16 @@ function ManagementDashboard() {
                                                             onClick={() => setSelectedStudentId(previous => (previous === student.id ? null : student.id))}
                                                         >
                                                             <strong>{student.name}</strong>
-                                                            <span>{tone === "gray" ? STATUS_TONES.gray.short : relativeText(student.last_learning_at || student.last_active_at)}</span>
+                                                            <span>{tone === "gray" ? STATUS_TONES.gray.short : relativeText(getStatusReferenceTime(student))}</span>
                                                         </button>
                                                     </li>
                                                 );
                                             })}
                                         </ul>
+                                        {selectedStudent && group.students.some(student => student.id === selectedStudent.id) && renderStudentDetail()}
                                     </section>
                                 ))}
 
-                                {selectedStudent && (() => {
-                                    const tone = getStatusTone(selectedStudent);
-                                    const conversation = selectedStudent.conversation;
-                                    const guardianReady = Boolean(selectedStudent.guardian?.email && selectedStudent.guardian?.notification_enabled);
-                                    return (
-                                        <div className={`staff-student-detail tone-${tone}`} role="region" aria-label={`${selectedStudent.name} 學習摘要`}>
-                                            <div className="staff-student-detail-head">
-                                                <div>
-                                                    <strong>{selectedStudent.name}</strong>
-                                                    <span>{getStudentClass(selectedStudent) === "未分班" ? "未分班" : `${getStudentClass(selectedStudent)} 班`} · {STATUS_TONES[tone].label}</span>
-                                                </div>
-                                                <button type="button" className="staff-detail-close" aria-label="關閉學習摘要" onClick={() => setSelectedStudentId(null)}>×</button>
-                                            </div>
-                                            <dl className="staff-student-detail-facts">
-                                                <div><dt>最後登入</dt><dd title={formatDateTime(selectedStudent.last_login_at)}>{relativeText(selectedStudent.last_login_at)}</dd></div>
-                                                <div><dt>最後學習</dt><dd title={formatDateTime(selectedStudent.last_learning_at)}>{relativeText(selectedStudent.last_learning_at)}</dd></div>
-                                                <div><dt>聽力完成</dt><dd>{selectedStudent.listening?.completed || 0} 首</dd></div>
-                                                <div><dt>Conversation</dt><dd>{conversation?.completed_steps || 0} / {conversation?.total_steps || 9}</dd></div>
-                                            </dl>
-                                            <div className="staff-student-detail-actions">
-                                                <Link to={`${reportPath}?student=${selectedStudent.id}`}>每週報告</Link>
-                                                <button
-                                                    type="button"
-                                                    className="reminder-button"
-                                                    disabled={!guardianReady || noticeLoadingId === selectedStudent.id}
-                                                    onClick={() => prepareReminder(selectedStudent)}
-                                                >
-                                                    {noticeLoadingId === selectedStudent.id ? "準備中..." : "提醒家長"}
-                                                </button>
-                                                <button type="button" onClick={() => openGuardianFromBoard(selectedStudent)}>
-                                                    {guardianReady ? "家長資料" : "＋ 設定家長"}
-                                                </button>
-                                            </div>
-                                            {!guardianReady && <small className="reminder-disabled-note">{selectedStudent.guardian?.email ? "家長資料尚未允許寄送提醒" : "設定家長 Email 後才能寄提醒"}</small>}
-                                        </div>
-                                    );
-                                })()}
                             </div>
                         )}
 

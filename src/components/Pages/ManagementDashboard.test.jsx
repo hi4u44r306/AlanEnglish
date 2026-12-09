@@ -137,15 +137,16 @@ describe("ManagementDashboard", () => {
         const { students } = await getTeacherStudentActivity();
         getTeacherStudentActivity.mockResolvedValue({ students: [
             students[0],
-            { ...students[0], id: 102, name: "E1 有學習學生", class: "E1", last_learning_at: new Date().toISOString(), status: { code: "normal", label: "正常", inactive_days: 1 } },
+            { ...students[0], id: 102, name: "E1 有學習學生", class: "E1", last_active_at: new Date().toISOString(), status: { code: "normal", label: "正常", inactive_days: 1 } },
             { ...students[0], id: 103, name: "E1 很久沒學學生", class: "E1", status: { code: "critical", label: "長期未使用", inactive_days: 40 } }
         ] });
         render(<MemoryRouter><ManagementDashboard /></MemoryRouter>);
 
         expect(await screen.findByRole("region", { name: "E1 學生" })).toBeInTheDocument();
         expect(screen.getByRole("region", { name: "E3 學生" })).toBeInTheDocument();
-        expect(screen.getByRole("button", { name: "E1 很久沒學學生，兩週以上沒學習" })).toHaveClass("tone-red");
-        expect(screen.getByRole("button", { name: "E1 有學習學生，這週有學習" })).toHaveClass("tone-green");
+        expect(screen.getByRole("button", { name: "E1 很久沒學學生，兩週以上沒使用" })).toHaveClass("tone-red");
+        expect(screen.getByRole("button", { name: "E1 有學習學生，這週有使用" })).toHaveClass("tone-green");
+        expect(screen.getByRole("button", { name: "E1 有學習學生，這週有使用" })).toHaveTextContent("今天");
 
         fireEvent.click(screen.getByRole("button", { name: /E3 班/ }));
         expect(screen.queryByRole("region", { name: "E1 學生" })).not.toBeInTheDocument();
