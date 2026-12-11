@@ -55,6 +55,8 @@ export default function WorkbookOneFoundationChallenge({ challenge, firebaseUser
     const startRequestRef = useRef(0);
     const segmentTimerRef = useRef(null);
     const audioOperationRef = useRef(0);
+    // 建立 A–Z 聆聽紀錄的請求還沒回來前，忽略連點，避免一次建立多個聆聽紀錄。
+    const introStartPendingRef = useRef(false);
     const copy = interactionCopy[interactionType] || interactionCopy.letter_spelling;
     const activeQuestion = round[activeIndex];
     const alphabetAudio = challenge?.alphabet_audio;
@@ -223,6 +225,8 @@ export default function WorkbookOneFoundationChallenge({ challenge, firebaseUser
         setStatusError("");
         let listenSessionId = introListenSessionId;
         if (!adminScoringPreview && !introComplete && !listenSessionId && index === 0 && onStartAlphabetIntro) {
+            if (introStartPendingRef.current) return;
+            introStartPendingRef.current = true;
             try {
                 const response = await onStartAlphabetIntro();
                 if (response?.already_completed) {
@@ -235,6 +239,8 @@ export default function WorkbookOneFoundationChallenge({ challenge, firebaseUser
             } catch (cause) {
                 setStatusError(cause?.message || "目前無法開始 A–Z 聆聽");
                 return;
+            } finally {
+                introStartPendingRef.current = false;
             }
         }
         playAlphabetAudio({

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { FiEye, FiEyeOff, FiPause, FiPlay, FiRotateCcw, FiVolume2 } from "react-icons/fi";
 import "./css/ListeningTTSPlayer.scss";
 
@@ -24,6 +24,17 @@ function ListeningTTSPlayer({ script }) {
 
     const supported = typeof window !== "undefined" && "speechSynthesis" in window && "SpeechSynthesisUtterance" in window;
     const voice = useMemo(() => pickEnglishVoice(voices), [voices]);
+    // 只有「目前這一段」語音的事件可以改按鈕狀態；被 cancel 的舊語音晚到的 end/error 要忽略。
+    const utteranceRef = useRef(null);
+    // 重播的延遲計時器：離開頁面、換速度或換文章時要清掉，避免在別頁突然出聲。
+    const restartTimerRef = useRef(0);
+    const latestRef = useRef({ script, voice, rate });
+    latestRef.current = { script, voice, rate };
+
+    const clearRestartTimer = () => {
+        window.clearTimeout(restartTimerRef.current);
+        restartTimerRef.current = 0;
+    };
 
     useEffect(() => {
         if (!supported) return undefined;
@@ -33,6 +44,8 @@ function ListeningTTSPlayer({ script }) {
         window.speechSynthesis.addEventListener?.("voiceschanged", loadVoices);
 
         return () => {
+            clearRestartTimer();
+            utteranceRef.current = null;
             window.speechSynthesis.cancel();
             window.speechSynthesis.removeEventListener?.("voiceschanged", loadVoices);
         };
@@ -40,10 +53,43 @@ function ListeningTTSPlayer({ script }) {
 
     useEffect(() => {
         if (!supported) return;
+        clearRestartTimer();
+        utteranceRef.current = null;
         window.speechSynthesis.cancel();
         setSpeaking(false);
         setPaused(false);
     }, [script, rate, supported]);
+
+    const speakFromStart = () => {
+        restartTimerRef.current = 0;
+        const { script, voice, rate } = latestRef.current;
+        if (!supported || !script?.trim()) return;
+
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(script);
+        utterance.lang = voice?.lang || "en-US";
+        utterance.voice = voice;
+        utterance.rate = rate;
+        utterance.pitch = 1;
+        utterance.volume = 1;
+        const isCurrent = () => utteranceRef.current === utterance;
+        utterance.onstart = () => {
+            if (!isCurrent()) return;
+            setSpeaking(true);
+            setPaused(false);
+            setPlayCount(current => current + 1);
+        };
+        const finish = () => {
+            if (!isCurrent()) return;
+            utteranceRef.current = null;
+            setSpeaking(false);
+            setPaused(false);
+        };
+        utterance.onend = finish;
+        utterance.onerror = finish;
+        utteranceRef.current = utterance;
+        window.speechSynthesis.speak(utterance);
+    };
 
     const play = () => {
         if (!supported || !script?.trim()) return;
@@ -55,27 +101,8 @@ function ListeningTTSPlayer({ script }) {
             return;
         }
 
-        window.speechSynthesis.cancel();
-        const utterance = new SpeechSynthesisUtterance(script);
-        utterance.lang = voice?.lang || "en-US";
-        utterance.voice = voice;
-        utterance.rate = rate;
-        utterance.pitch = 1;
-        utterance.volume = 1;
-        utterance.onstart = () => {
-            setSpeaking(true);
-            setPaused(false);
-            setPlayCount(current => current + 1);
-        };
-        utterance.onend = () => {
-            setSpeaking(false);
-            setPaused(false);
-        };
-        utterance.onerror = () => {
-            setSpeaking(false);
-            setPaused(false);
-        };
-        window.speechSynthesis.speak(utterance);
+        clearRestartTimer();
+        speakFromStart();
     };
 
     const pause = () => {
@@ -87,10 +114,13 @@ function ListeningTTSPlayer({ script }) {
 
     const restart = () => {
         if (!supported) return;
+        clearRestartTimer();
+        utteranceRef.current = null;
         window.speechSynthesis.cancel();
         setSpeaking(false);
         setPaused(false);
-        window.setTimeout(play, 80);
+        // 一律從頭念（不能沿用暫停狀態只 resume 被取消的語音）。
+        restartTimerRef.current = window.setTimeout(speakFromStart, 80);
     };
 
     if (!script?.trim()) return null;

@@ -29,6 +29,8 @@ function BasicReading() {
     const audioRef = useRef(null);
     const accessCacheRef = useRef(new Map());
     const retryRef = useRef(false);
+    // 每次選冊或選音軌都換一個編號；晚到的舊網址不能蓋掉目前選擇，也不能自動播放。
+    const trackRequestRef = useRef(0);
     const [collections, setCollections] = useState([]);
     const [selectedCollectionId, setSelectedCollectionId] = useState("");
     const [activeTrackNumber, setActiveTrackNumber] = useState(1);
@@ -69,6 +71,8 @@ function BasicReading() {
         };
     }, [location.search, selectedLevel]);
 
+    useEffect(() => () => { trackRequestRef.current += 1; }, []);
+
     const groupedCollections = useMemo(() => collections.reduce((groups, collection) => {
         const level = String(collection.level || "");
         if (!groups[level]) groups[level] = [];
@@ -104,7 +108,7 @@ function BasicReading() {
         return access;
     }, []);
 
-    const activateTrack = useCallback((trackNumber, access, autoplay) => {
+    const activateTrack = useCallback((trackNumber, access, autoplay, keepRetry = false) => {
         if (!selectedCollection) return;
         const path = `/api/basic-reading/audio/${encodeURIComponent(selectedCollection.id)}/Track${trackNumber}.mp3`;
         const params = new URLSearchParams({
@@ -118,7 +122,8 @@ function BasicReading() {
         };
         if (autoplay) flushSync(updateTrack);
         else updateTrack();
-        retryRef.current = false;
+        // 音檔錯誤後的自動重取網址只做一次；重取後若仍失敗要顯示錯誤，不能無限重取。
+        if (!keepRetry) retryRef.current = false;
 
         const audio = audioRef.current;
         if (!audio || !autoplay) return;
@@ -129,6 +134,7 @@ function BasicReading() {
 
     const prepareTrack = useCallback(async (trackNumber, autoplay = true, forceRefresh = false) => {
         if (!selectedCollection) return;
+        const request = ++trackRequestRef.current;
         const cached = accessCacheRef.current.get(selectedCollection.id);
         const now = Math.floor(Date.now() / 1000);
         if (!forceRefresh && cached && Number(cached.expires) > now + ACCESS_REFRESH_BUFFER_SECONDS) {
@@ -140,11 +146,12 @@ function BasicReading() {
             setPreparing(true);
             setError("");
             const access = await ensureAccess(selectedCollection.id, forceRefresh);
-            activateTrack(trackNumber, access, autoplay);
+            if (request !== trackRequestRef.current) return;
+            activateTrack(trackNumber, access, autoplay, forceRefresh);
         } catch (accessError) {
-            setError(accessError?.message || "暫時無法取得播放網址");
+            if (request === trackRequestRef.current) setError(accessError?.message || "暫時無法取得播放網址");
         } finally {
-            setPreparing(false);
+            if (request === trackRequestRef.current) setPreparing(false);
         }
     }, [activateTrack, ensureAccess, selectedCollection]);
 
@@ -154,6 +161,8 @@ function BasicReading() {
     }, [prepareTrack, selectedCollection]);
 
     const selectCollection = collectionId => {
+        trackRequestRef.current += 1;
+        setPreparing(false);
         audioRef.current?.pause();
         setSelectedCollectionId(collectionId);
         setActiveTrackNumber(1);
@@ -302,6 +311,7 @@ function BasicReading() {
                             src={audioSrc || undefined}
                             onEnded={() => moveTrack(1)}
                             onError={handleAudioError}
+                            onLoadedMetadata={() => { retryRef.current = false; }}
                             aria-label={`${selectedCollection.title} ${trackLabel(activeTrackNumber)}`}
                         >
                             瀏覽器不支援音訊播放。

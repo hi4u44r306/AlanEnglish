@@ -42,6 +42,8 @@ export default function PronunciationCoach() {
     const chunksRef = useRef([]);
     const stopTimerRef = useRef(null);
     const elapsedTimerRef = useRef(null);
+    const mountedRef = useRef(true);
+    const startingRef = useRef(false);
 
     const lesson = useMemo(
         () => world.lessons.find(item => item.id === lessonId) || world.lessons[0],
@@ -60,6 +62,23 @@ export default function PronunciationCoach() {
         if (previewUrl) URL.revokeObjectURL(previewUrl);
     }, [previewUrl]);
 
+    // 離開頁面：停止錄音器與示範語音，晚到的麥克風也要關掉。
+    useEffect(() => {
+        mountedRef.current = true;
+        return () => {
+            mountedRef.current = false;
+            const recorder = recorderRef.current;
+            if (recorder) {
+                recorder.ondataavailable = null;
+                recorder.onstop = null;
+                if (recorder.state === "recording") recorder.stop();
+            }
+            recorderRef.current = null;
+            releaseRecordingResources();
+            window.speechSynthesis?.cancel();
+        };
+    }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
     const resetAttempt = () => {
         if (previewUrl) URL.revokeObjectURL(previewUrl);
         setPreviewUrl("");
@@ -74,12 +93,16 @@ export default function PronunciationCoach() {
     };
 
     const startRecording = async () => {
+        // 等待麥克風權限時再按一次，不再開第二個麥克風與錄音器。
+        if (startingRef.current || recorderRef.current?.state === "recording") return;
         resetAttempt();
         if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
             setError("這個瀏覽器不支援錄音，請使用新版 Chrome 或 Safari");
             return;
         }
 
+        startingRef.current = true;
+        window.speechSynthesis?.cancel();
         try {
             const stream = await navigator.mediaDevices.getUserMedia({
                 audio: {
@@ -88,6 +111,10 @@ export default function PronunciationCoach() {
                     noiseSuppression: true
                 }
             });
+            if (!mountedRef.current) {
+                stream.getTracks().forEach(track => track.stop());
+                return;
+            }
             streamRef.current = stream;
             chunksRef.current = [];
             const mimeType = chooseRecordingMimeType();
@@ -122,6 +149,8 @@ export default function PronunciationCoach() {
             setError(recordingError?.name === "NotAllowedError"
                 ? "請允許麥克風權限，才能練習發音"
                 : "目前無法啟動麥克風，請確認瀏覽器設定後再試一次");
+        } finally {
+            startingRef.current = false;
         }
     };
 
@@ -178,7 +207,7 @@ export default function PronunciationCoach() {
                     key={item.id}
                     type="button"
                     className={item.id === lesson.id ? "active" : ""}
-                    onClick={() => { if (!recording) { setLessonId(item.id); resetAttempt(); } }}
+                    onClick={() => { if (!recording) { window.speechSynthesis?.cancel(); setLessonId(item.id); resetAttempt(); } }}
                     disabled={recording}
                 >
                     <span>{index + 1}</span>

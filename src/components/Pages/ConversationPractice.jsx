@@ -626,6 +626,24 @@ function ConversationPractice() {
     const noSpeechTimerRef = useRef(null);
     const maxRecordingTimerRef = useRef(null);
     const preferredVoiceRef = useRef(null);
+    // 等待麥克風權限／辨識啟動期間忽略連點；離開頁面後不再開麥克風或產生錄音檔。
+    const startingRef = useRef(false);
+    const startingTimerRef = useRef(0);
+    const mountedRef = useRef(true);
+    const releaseStarting = () => {
+        startingRef.current = false;
+        window.clearTimeout(startingTimerRef.current);
+        startingTimerRef.current = 0;
+    };
+
+    useEffect(() => {
+        mountedRef.current = true;
+
+        return () => {
+            mountedRef.current = false;
+            window.clearTimeout(startingTimerRef.current);
+        };
+    }, []);
 
     const [mode, setMode] =
         useState("explorer");
@@ -1487,10 +1505,14 @@ function ConversationPractice() {
         async () => {
             if (
                 evaluation?.correct ||
-                listeningRef.current
+                listeningRef.current ||
+                startingRef.current
             ) {
                 return;
             }
+
+            startingRef.current =
+                true;
 
             resetQuestionState();
             clearAudio();
@@ -1519,6 +1541,8 @@ function ConversationPractice() {
             if (
                 !speechRecognitionSupported
             ) {
+                releaseStarting();
+
                 setSpeechError(
                     "這個瀏覽器目前無法使用語音辨識，請改用下方文字輸入。"
                 );
@@ -1545,6 +1569,18 @@ function ConversationPractice() {
                                 }
                             }
                         );
+
+                    if (
+                        !mountedRef.current
+                    ) {
+                        stream
+                            .getTracks()
+                            .forEach(track =>
+                                track.stop()
+                            );
+
+                        return;
+                    }
 
                     streamRef.current =
                         stream;
@@ -1576,6 +1612,7 @@ function ConversationPractice() {
                     recorder.onstop =
                         () => {
                             if (
+                                mountedRef.current &&
                                 chunksRef.current
                                     .length >
                                 0
@@ -1619,6 +1656,14 @@ function ConversationPractice() {
                 }
             }
 
+            if (
+                !mountedRef.current
+            ) {
+                cleanupStream();
+
+                return;
+            }
+
             const Recognition =
                 window.SpeechRecognition ||
                 window.webkitSpeechRecognition;
@@ -1643,6 +1688,8 @@ function ConversationPractice() {
 
             recognition.onstart =
                 () => {
+                    releaseStarting();
+
                     listeningRef.current =
                         true;
 
@@ -1798,6 +1845,8 @@ function ConversationPractice() {
 
             recognition.onerror =
                 event => {
+                    releaseStarting();
+
                     const errorMap = {
                         "not-allowed":
                             "麥克風或語音辨識權限被拒絕，請允許權限後再試。",
@@ -1828,6 +1877,8 @@ function ConversationPractice() {
                         Boolean(
                             combinedTranscript()
                         );
+
+                    releaseStarting();
 
                     listeningRef.current =
                         false;
@@ -1860,11 +1911,22 @@ function ConversationPractice() {
 
             try {
                 recognition.start();
+                // 保險：少數瀏覽器可能完全不回報 onstart／onend／onerror，
+                // 8 秒後解除「啟動中」鎖定，避免麥克風按鈕永遠按不動。
+                window.clearTimeout(startingTimerRef.current);
+                startingTimerRef.current = window.setTimeout(() => {
+                    startingTimerRef.current = 0;
+                    if (!listeningRef.current) {
+                        startingRef.current = false;
+                    }
+                }, 8000);
             } catch (error) {
                 console.error(
                     "Speech recognition start error:",
                     error
                 );
+
+                releaseStarting();
 
                 listeningRef.current =
                     false;
@@ -1888,6 +1950,9 @@ function ConversationPractice() {
         ) {
             return;
         }
+
+        // 換題時停掉上一題還在念的題目朗讀。
+        window.speechSynthesis?.cancel();
 
         if (
             stepIndex >=
@@ -1983,6 +2048,8 @@ function ConversationPractice() {
             cleanupAudioMeter();
             stopRecorder();
             clearAudio();
+
+            window.speechSynthesis?.cancel();
 
             setStepIndex(0);
             setMode("explorer");

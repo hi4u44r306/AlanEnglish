@@ -261,6 +261,13 @@ export default function TextbookSpeakingChallenge() {
         audioRef.current = null;
     }, []);
 
+    // 換題或換關時停掉上一題還在播的示範音檔，避免蓋到新題目。
+    useEffect(() => () => {
+        audioRef.current?.pause();
+        audioRef.current = null;
+        setAudioWorking("");
+    }, [activeQuestionIndex, questionSetId]);
+
     useEffect(() => {
         // Workbook 地圖與小關卡共用手機專注模式；教材總覽保留導覽。
         if (!bookKey && !questionSetId) {
@@ -452,10 +459,16 @@ export default function TextbookSpeakingChallenge() {
         audioRef.current = audio;
         setAudioWorking(String(question.id));
         const clear = () => setAudioWorking(current => current === String(question.id) ? "" : current);
-        audio.addEventListener("ended", clear, { once: true });
+        // 已被新音檔或換題取代的舊音檔：pause() 會讓 play() reject（AbortError），不要在新題目顯示錯誤。
+        const fail = () => {
+            if (audioRef.current !== audio) return;
+            clear();
+            setAudioError("示範暫時無法播放，請再按一次試聽；你仍可直接錄音。");
+        };
+        audio.addEventListener("ended", () => { if (audioRef.current === audio) clear(); }, { once: true });
         setAudioError("");
-        audio.addEventListener("error", () => { clear(); setAudioError("示範暫時無法播放，請再按一次試聽；你仍可直接錄音。"); }, { once: true });
-        audio.play().catch(() => { clear(); setAudioError("示範暫時無法播放，請再按一次試聽；你仍可直接錄音。"); });
+        audio.addEventListener("error", fail, { once: true });
+        audio.play().catch(fail);
     };
 
     const loadError = questionSetId ? error : !catalogQuery.data ? catalogQuery.error : null;

@@ -65,7 +65,11 @@ export default function TrialLesson() {
         setRevealed(true);
         setDone(current => new Set(current).add(item.id));
     };
+    const stopExample = () => { if (typeof window !== "undefined") window.speechSynthesis?.cancel(); };
+    // 開口說之前先停掉示範語音，免得把示範句錄進去。
+    const startSpeaking = () => { stopExample(); speaking.start(item.answer); };
     const next = () => {
+        stopExample();
         resetSpeaking();
         setRevealed(false);
         setIndex(current => (current + 1) % COLOUR_QUESTIONS.length);
@@ -143,7 +147,7 @@ export default function TrialLesson() {
                                 : <button type="button" className="is-primary" onClick={next}>下一題<FiArrowRight aria-hidden="true" /></button>)
                             : status === "recording"
                                 ? <button type="button" className="is-primary is-recording" onClick={speaking.stop}><FiSquare aria-hidden="true" />說完了</button>
-                                : <button type="button" className="is-primary" onClick={() => speaking.start(item.answer)} disabled={status === "preparing" || status === "checking"}><FiMic aria-hidden="true" />{status === "retry" || status === "error" ? "再說一次" : "按一下，開口說"}</button>}
+                                : <button type="button" className="is-primary" onClick={startSpeaking} disabled={status === "preparing" || status === "checking"}><FiMic aria-hidden="true" />{status === "retry" || status === "error" ? "再說一次" : "按一下，開口說"}</button>}
                         {canSpeak && <button type="button" className="is-quiet" onClick={() => speak(answered ? `${questionText(item)} ${answerText(item)}` : questionText(item))}><FiVolume2 aria-hidden="true" />聽一次</button>}
                         {!answered && status !== "recording" && <button type="button" className="is-quiet" onClick={reveal}>看答案</button>}
                     </div>

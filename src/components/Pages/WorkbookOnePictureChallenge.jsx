@@ -150,16 +150,21 @@ export default function WorkbookOnePictureChallenge({ challenge, firebaseUser, s
         setAudioToken(token);
         const audio = new Audio(url);
         audioRef.current = audio;
+        // 已被換題或停止的舊音檔：pause() 會讓還沒開始的 play() reject（AbortError），
+        // 這時不能清掉新音檔的狀態，也不能在新題目顯示「被阻擋」。
+        const isCurrent = () => audioRef.current === audio;
         const clear = () => {
             audioRef.current = null;
             setAudioToken(null);
         };
-        audio.onended = clear;
+        audio.onended = () => { if (isCurrent()) clear(); };
         audio.onerror = () => {
+            if (!isCurrent()) return;
             clear();
             setAudioError(errorMessage);
         };
         audio.play().catch(() => {
+            if (!isCurrent()) return;
             clear();
             setAudioError(blockedMessage);
         });

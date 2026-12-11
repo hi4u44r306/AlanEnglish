@@ -126,17 +126,16 @@ function Signup() {
 
             setClasses(result);
 
-            if (
+            // 用 current 判斷，避免 loadClasses 依賴 form.classCode：
+            // 否則老師每換一次班級就重新讀取清單，期間選單與送出按鈕都被停用。
+            setForm(current => (
                 result.length > 0 &&
                 !result.some(
-                    item => item.code === form.classCode
+                    item => item.code === current.classCode
                 )
-            ) {
-                setForm(current => ({
-                    ...current,
-                    classCode: result[0].code
-                }));
-            }
+                    ? { ...current, classCode: result[0].code }
+                    : current
+            ));
         } catch (error) {
             setClassError(
                 error?.message ||
@@ -145,7 +144,7 @@ function Signup() {
         } finally {
             setClassLoading(false);
         }
-    }, [firebaseUser, form.classCode]);
+    }, [firebaseUser]);
 
     useEffect(() => {
         if (firebaseUser) {
