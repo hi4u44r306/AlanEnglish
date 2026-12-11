@@ -27,6 +27,7 @@ const LEGACY_MINI_PLAYER_POSITION_KEY =
 const Containerfull = ({ children }) => {
     const {
         playing,
+        playingStatus,
         curr_margin
     } = useSelector(
         state => state.musicReducer
@@ -244,6 +245,8 @@ const Containerfull = ({ children }) => {
                     <MusicPlayer
                         music={currMusic}
                         pausePlayback={hidePlayerForSpeaking}
+                        requestedPlaying={playingStatus}
+                        requestedTrackId={playing?.id}
                     />
                 </footer>
             )}

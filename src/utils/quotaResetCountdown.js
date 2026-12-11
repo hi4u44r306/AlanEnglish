@@ -23,7 +23,8 @@ export const getNextTaipeiMonthlyResetAt = timestamp => {
 };
 
 export const formatResetCountdown = milliseconds => {
-    const totalSeconds = Math.max(0, Math.floor(milliseconds / 1000));
+    const safeMilliseconds = Number.isFinite(milliseconds) ? milliseconds : 0;
+    const totalSeconds = Math.max(0, Math.floor(safeMilliseconds / 1000));
     const days = Math.floor(totalSeconds / 86400);
     const hours = Math.floor((totalSeconds % 86400) / 3600);
     const minutes = Math.floor((totalSeconds % 3600) / 60);

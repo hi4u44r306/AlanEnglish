@@ -7,6 +7,9 @@ import { SpeakingActivityContext } from "./SpeakingActivityContext";
 export default function SpeakingQuestionClip({ clip, disabled = false, variant = "", label = "聽這題", onPlayed }) {
     const audioRef = useRef(null);
     const frameRef = useRef(0);
+    // 每次換題、離開或按停止都換一個編號；還在載入的舊播放回來時就不再開始播放。
+    const requestRef = useRef(0);
+    const startingRef = useRef(false);
     const [playing, setPlaying] = useState(false);
     const [failed, setFailed] = useState(false);
     const setBusy = useContext(SpeakingActivityContext);
@@ -14,6 +17,8 @@ export default function SpeakingQuestionClip({ clip, disabled = false, variant =
     const endSeconds = Number(clip?.end_ms) / 1000;
 
     const stop = (finished = false) => {
+        requestRef.current += 1;
+        startingRef.current = false;
         cancelAnimationFrame(frameRef.current);
         const audio = audioRef.current;
         if (audio && !audio.paused) audio.pause();
@@ -23,11 +28,17 @@ export default function SpeakingQuestionClip({ clip, disabled = false, variant =
     };
 
     // 換題或離開時停止播放。
-    useEffect(() => () => {
-        cancelAnimationFrame(frameRef.current);
-        audioRef.current?.pause?.();
-        setBusy?.(false);
-    }, [clip?.url, clip?.start_ms, setBusy]);
+    // 先記住這次的 <audio>：卸載時 React 會先把 ref 清成 null，才執行這個清除函式。
+    useEffect(() => {
+        const mountedAudio = audioRef.current;
+        return () => {
+            requestRef.current += 1;
+            startingRef.current = false;
+            cancelAnimationFrame(frameRef.current);
+            if (mountedAudio && !mountedAudio.paused) mountedAudio.pause();
+            setBusy?.(false);
+        };
+    }, [clip?.type, clip?.url, clip?.start_ms, setBusy]);
 
     if (clip?.type !== "audio" || !clip.url || !(endSeconds > startSeconds)) return null;
 
@@ -47,7 +58,11 @@ export default function SpeakingQuestionClip({ clip, disabled = false, variant =
             return;
         }
         const audio = audioRef.current;
-        if (!audio) return;
+        // 載入中再按一次不重複開始（避免兩個進度迴圈、onPlayed 觸發兩次）。
+        if (!audio || startingRef.current) return;
+        const request = ++requestRef.current;
+        const current = () => request === requestRef.current;
+        startingRef.current = true;
         setFailed(false);
         try {
             // iOS Safari 要等音檔資訊載入後才能跳到起點。
@@ -64,12 +79,17 @@ export default function SpeakingQuestionClip({ clip, disabled = false, variant =
                     audio.load();
                 });
             }
+            // 載入期間已換題或離開：不要在背景播放，也不要把麥克風鎖成忙碌。
+            if (!current()) return;
             audio.currentTime = startSeconds;
             setPlaying(true);
             setBusy?.(true);
             await audio.play();
+            if (!current()) return;
+            startingRef.current = false;
             frameRef.current = requestAnimationFrame(watchEnd);
         } catch {
+            if (!current()) return;
             stop();
             setFailed(true);
         }

@@ -206,7 +206,10 @@ function GuidedTour() {
         const previousOverflow = document.body.style.overflow;
         document.body.style.overflow = "hidden";
         return () => {
-            document.body.style.overflow = previousOverflow;
+            // 從選單按「使用教學」時，選單還在關閉動畫中、body 仍是 hidden；不能把那個暫時值還原回去，
+            // 否則導覽結束後整頁無法捲動。只有其他遮罩層仍開著時才維持鎖定。
+            const otherLayerOpen = document.querySelector(".modal.show, .offcanvas.show, .offcanvas.showing");
+            document.body.style.overflow = previousOverflow === "hidden" && !otherLayerOpen ? "" : previousOverflow;
         };
     }, [activeTour]);
 

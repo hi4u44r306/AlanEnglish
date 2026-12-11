@@ -54,6 +54,7 @@ const TeacherAttendance = () => {
     // 讀進來或儲存後的內容；和目前畫面不同就是還沒儲存。
     const [savedSnapshot, setSavedSnapshot] = useState(null);
     const [pendingSwitch, setPendingSwitch] = useState(null);
+    const [bootAttempt, setBootAttempt] = useState(0);
 
     const applyView = useCallback(result => {
         const nextAttendance = Object.fromEntries((result.attendance || []).map(row => [row.student_id, row.status]));
@@ -80,7 +81,7 @@ const TeacherAttendance = () => {
             setLoading(false);
         });
         return () => { active = false; };
-    }, [firebaseUser]);
+    }, [firebaseUser, bootAttempt]);
 
     const loadSession = useCallback(async () => {
         if (!classCode || !sessionDate) return;
@@ -219,6 +220,15 @@ const TeacherAttendance = () => {
         if (choice === "save" && !(await save())) return;
         action();
     };
+
+    // 班級資料讀取失敗時 boot 是 null，下面的課程表會用到 boot.today／max_date，
+    // 所以先顯示錯誤與重新讀取，避免整頁當掉。
+    if (!boot && !loading) {
+        return <main className="attendance-page"><section className="attendance-card"><h1>點名與補課</h1>
+            <p className="attendance-message error" role="alert">{message?.text || "班級資料讀取失敗，請稍後再試。"}</p>
+            <button type="button" className="attendance-primary" onClick={() => { setMessage(null); setLoading(true); setBootAttempt(count => count + 1); }}>重新讀取</button>
+        </section></main>;
+    }
 
     if (boot && !boot.classes?.length) {
         return <main className="attendance-page"><section className="attendance-card"><h1>點名與補課</h1><p>目前沒有可以點名的班級，請管理員先設定你的班級權限。</p></section></main>;

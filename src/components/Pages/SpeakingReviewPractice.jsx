@@ -14,8 +14,8 @@ export default function SpeakingReviewPractice({ challenge, onExit }) {
     const alphabet = challenge.generation_metadata?.interaction_type === "alphabet_round";
     const segment = challenge.alphabet_audio?.segments?.find(item => Number(item.question_id) === Number(question?.id));
     const audioUrl = alphabet ? challenge.alphabet_audio?.audio_url : question?.model_audio_url || question?.picture_interaction?.sentence_audio_url;
-    const stopAudio = () => { audioRef.current?.pause(); audioRef.current = null; };
-    useEffect(() => stopAudio, [index]); // eslint-disable-line react-hooks/exhaustive-deps
+    const stopAudio = () => { const audio = audioRef.current; audioRef.current = null; audio?.pause(); };
+    useEffect(() => { setAudioError(""); return stopAudio; }, [index]); // eslint-disable-line react-hooks/exhaustive-deps
     const play = () => {
         stopAudio(); setAudioError("");
         const audio = new Audio(audioUrl); audioRef.current = audio;
@@ -23,8 +23,9 @@ export default function SpeakingReviewPractice({ challenge, onExit }) {
             audio.onloadedmetadata = () => { audio.currentTime = Number(segment.start_ms) / 1000; };
             audio.ontimeupdate = () => { if (audio.currentTime >= Number(segment.end_ms) / 1000) audio.pause(); };
         }
-        audio.onerror = () => setAudioError("示範暫時無法播放，請稍後再試。");
-        Promise.resolve(audio.play()).catch(() => setAudioError("請再按一次播放示範。"));
+        // 已被新的播放、換題或離開停掉的舊示範（瀏覽器會以 AbortError 拒絕）不顯示錯誤。
+        audio.onerror = () => { if (audioRef.current === audio) setAudioError("示範暫時無法播放，請稍後再試。"); };
+        Promise.resolve(audio.play()).catch(() => { if (audioRef.current === audio) setAudioError("請再按一次播放示範。"); });
     };
     return <main className="speaking-challenge-page speaking-challenge-detail speaking-review-practice">
         <header className="speaking-lesson-header"><button type="button" className="speaking-back" aria-label="返回地圖，換一關" onClick={onExit}><FiChevronLeft aria-hidden="true" /><span>返回地圖，換一關</span></button><div className="speaking-lesson-heading"><span>錄音回聽練習</span><h1>{challenge.title}</h1></div></header>

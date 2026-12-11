@@ -1,5 +1,14 @@
 # Alan English 專案狀態
 
+### 全站單元測試盤點與播放器等 19 個 bug 修正（2026-12-11，分支 `test/full-unit-coverage`；**已開 PR、尚未合併與部署**）
+
+- 使用者回報「按鈕沒反應」「播放器按暫停還在響」。盤點全站並新增 48 個測試檔（播放器、口說錄音、會話、導覽、表單、服務與工具），清單在 `docs/testing/unit-test-inventory.md`。
+- 主因：教材卡片的播放／暫停只改 Redux，播放器沒有跟著做；已讓 `Containerfull` 把 `playingStatus` 傳給 `MusicPlayer` 並同步。另修播放器卸載不停聲、播完存紀錄期間離開仍自動播、iPhone 擋播放時狀態錯、曲目缺 id 當掉；以及 TTS 重播、口說／會話麥克風與示範音、導覽捲動鎖、點名頁讀取失敗、建立學生按鈕、倒數 NaN 等，共 19 項（詳見盤點清單第七節）。
+- 只改前端，沒有後端、migration 或資料變更。80% 有效聆聽、noInteraction、session 規則未改，原有測試全部通過。
+- 驗證：全站 Jest 236 組、1,858 項（1 項原本略過，其餘通過）；`CI=true npm run build` 成功；`git diff --check` 乾淨。
+- 尚未驗證：iPhone Safari 自動播放／鎖定畫面、實機麥克風燈、R2 預簽網址過期續播、safe area。
+- 後續：學生設定抽屜 iPhone 捲動防護、`/student/makeup` 未限定英文班、Escape 關閉導覽與補課確認視窗、刪除「好友與戰績」死程式碼。
+
 ### 修正 3 項過時測試（2026-12-09，分支 `fix/stale-showcase-notification-tests`）
 
 - 只改測試，網站程式沒動。原因是畫面早已改版、測試還照舊內容找：首頁 #508 把「AI 口說大挑戰」改名「口說大挑戰」並拿掉「完整學習歷程與獎勵」區塊；#521 收掉「好友與戰績」頁，好友通知不再是連結。

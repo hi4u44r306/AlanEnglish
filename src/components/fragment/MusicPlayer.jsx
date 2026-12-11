@@ -1,5 +1,5 @@
 import AudioPlayer, { RHAP_UI } from "react-h5-audio-player";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { LISTENING_MASTERY_REQUIRED_PLAYS } from "../../constants/listeningProgress";
 import { createPortal } from "react-dom";
 import {
@@ -129,7 +129,11 @@ function PlayerOptionsPanel({
 
 function MusicPlayer({
     music,
-    pausePlayback = false
+    pausePlayback = false,
+    // 教材卡片上的「播放／暫停」只會改 Redux 的 playingStatus；播放器必須跟著做，
+    // 否則卡片顯示已暫停、聲音卻繼續（或按播放沒反應）。
+    requestedPlaying,
+    requestedTrackId
 }) {
     const dispatch = useDispatch();
     const audioElement = useRef(null);
@@ -155,6 +159,11 @@ function MusicPlayer({
     const continuousListeningStartedAtRef = useRef(null);
     const desktopOptionsRef = useRef(null);
     const mobileOptionsRef = useRef(null);
+    const mountedRef = useRef(true);
+    const latestAudioRef = useRef(null);
+    const currentTrackIdRef = useRef(music?.id);
+    const pausePlaybackRef = useRef(pausePlayback);
+    const previousRequestedPlayingRef = useRef(requestedPlaying);
 
     const { firebaseUser, role } = useAuth();
 
@@ -203,7 +212,27 @@ function MusicPlayer({
         subtitle_status
     } = currTrack || {};
     const hasTranscript = subtitle_status === "published" && Boolean(transcript_en || transcript_zh);
-    const rewardStatus = String(rewardSummary?.reward_status?.track_id) === String(trackId)
+    currentTrackIdRef.current = trackId;
+    pausePlaybackRef.current = pausePlayback;
+
+    // 離開頁面（播放器卸載）時一定要停止聲音。react-h5-audio-player 卸載時不會自己暫停，
+    // 而被保留參照的 <audio> 即使已從畫面移除，之後仍可能被 play() 叫起來。
+    // 用 layout effect，才能在子元件的 ref 被清掉之前拿到 <audio>。
+    useLayoutEffect(() => {
+        latestAudioRef.current = audioElement.current?.audio?.current || latestAudioRef.current;
+    });
+    useLayoutEffect(() => {
+        mountedRef.current = true;
+        return () => {
+            mountedRef.current = false;
+            const audio = latestAudioRef.current;
+            pendingPlaybackRef.current = false;
+            if (audio && !audio.paused) {
+                audio.pause();
+            }
+        };
+    }, []);
+    const rewardStatus = rewardSummary?.reward_status && String(rewardSummary.reward_status.track_id) === String(trackId)
         ? rewardSummary.reward_status : null;
     const masteryText = listeningRewardText(rewardStatus);
     const compactRewardProgress = rewardStatus
@@ -389,6 +418,61 @@ function MusicPlayer({
         audioElement.current?.audio?.current?.pause();
     }, [pausePlayback]);
 
+    // 跟著教材卡片（Redux playingStatus）的播放／暫停要求走。只處理「改變」，
+    // 掛載當下由 autoPlay 處理；換曲途中（pendingPlaybackRef）交給換曲流程自動播放。
+    useEffect(() => {
+        const previous = previousRequestedPlayingRef.current;
+        previousRequestedPlayingRef.current = requestedPlaying;
+        if (previous === requestedPlaying || typeof requestedPlaying !== "boolean") {
+            return;
+        }
+
+        const audio = audioElement.current?.audio?.current;
+        if (!audio) {
+            return;
+        }
+
+        if (!requestedPlaying) {
+            pendingPlaybackRef.current = false;
+            if (!audio.paused) {
+                audio.pause();
+            }
+            return;
+        }
+
+        if (
+            pendingPlaybackRef.current ||
+            (requestedTrackId !== undefined && String(requestedTrackId) !== String(currentTrackIdRef.current)) ||
+            !audio.paused ||
+            !audio.src
+        ) {
+            return;
+        }
+
+        if (
+            pausePlaybackRef.current ||
+            !isDocumentVisibleRef.current ||
+            pausedForVisibilityRef.current ||
+            attentionCheckRef.current
+        ) {
+            // 目前不允許播放（口說挑戰、背景分頁、注意力確認），把按鈕改回「播放」。
+            dispatch(setPlayPauseStatus(false));
+            return;
+        }
+
+        const playPromise = audio.play();
+        if (playPromise && typeof playPromise.catch === "function") {
+            playPromise.catch(error => {
+                if (error?.name === "AbortError" || !mountedRef.current) return;
+                console.warn("依教材卡片要求播放失敗:", error);
+                if (audio.paused) {
+                    dispatch(setPlayPauseStatus(false));
+                    setIsPlaybackActive(false);
+                }
+            });
+        }
+    }, [dispatch, requestedPlaying, requestedTrackId]);
+
     useEffect(() => {
         resetListeningSession();
         setTrackReaction(null);
@@ -544,10 +628,15 @@ function MusicPlayer({
                         "自動播放下一個音檔失敗，等待音檔可播放後重試:",
                         error
                     );
+                    // iPhone 等瀏覽器擋下自動播放時，畫面不能還顯示「正在播放」。
+                    if (mountedRef.current && audio.paused) {
+                        dispatch(setPlayPauseStatus(false));
+                        setIsPlaybackActive(false);
+                    }
                 }
             });
         }
-    }, [pausePlayback]);
+    }, [dispatch, pausePlayback]);
 
     useEffect(() => {
         if (
@@ -1054,7 +1143,18 @@ function MusicPlayer({
             finalCoverage = updateCoverage(lastListenTime, duration, duration);
         }
 
+        const endedTrackId = trackId;
         await saveCompletedPlay({ duration, coverage: finalCoverage });
+
+        // 等待紀錄寫入的期間，孩子可能已離開頁面、換了別首或進入口說挑戰；
+        // 這時不能再自動重播或跳下一首，否則會在背景突然出聲。
+        if (
+            !mountedRef.current ||
+            String(currentTrackIdRef.current) !== String(endedTrackId) ||
+            pausePlaybackRef.current
+        ) {
+            return;
+        }
 
         // =================================
         // 自動播放次數 +1
@@ -1313,7 +1413,17 @@ function MusicPlayer({
         }
 
         if (audio.paused) {
-            void audio.play();
+            const playPromise = audio.play();
+            if (playPromise && typeof playPromise.catch === "function") {
+                playPromise.catch(error => {
+                    if (error?.name === "AbortError" || !mountedRef.current) return;
+                    toast.error("暫時無法播放，請再按播放重試");
+                    if (audio.paused) {
+                        dispatch(setPlayPauseStatus(false));
+                        setIsPlaybackActive(false);
+                    }
+                });
+            }
         } else {
             audio.pause();
         }
