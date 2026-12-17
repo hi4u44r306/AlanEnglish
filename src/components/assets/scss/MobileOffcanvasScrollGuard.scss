@@ -7,8 +7,14 @@ body.ae-offcanvas-scroll-locked {
   max-width: 100vw;
 }
 
-.ae-mobile-offcanvas {
+.ae-mobile-offcanvas,
+.ae-scroll-guarded-offcanvas {
   overscroll-behavior: contain;
+}
+
+.ae-scroll-guarded-offcanvas .offcanvas-body {
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
 }
 
 .ae-mobile-offcanvas .offcanvas-body {

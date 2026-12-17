@@ -21,8 +21,14 @@ const externalVideo = { id: 12, item_type: "video", title: "外部影片", video
 const listening = { id: 13, item_type: "listening", title: "Track 5", book_code: "Workbook 1", track_id: "t/5", self_markable: false, done: false };
 const homework = { id: 14, item_type: "assignment", title: "第 3 課作業", task_key: "a&b", self_markable: true, done: false };
 
+// 補課 is academy-only (round2), so the default test student is an enrolled academy student.
+const academyAuth = {
+    firebaseUser: { uid: "s1" },
+    studentProfile: { learner_type: "academy_student", membership: { is_active: true, effective_access: { features: { assignments: true } } } }
+};
+
 const renderPage = items => {
-    useAuth.mockReturnValue({ firebaseUser: { uid: "s1" } });
+    useAuth.mockReturnValue(academyAuth);
     getStudentMakeups.mockResolvedValue({ sessions: [session(items)] });
     return render(<MemoryRouter initialEntries={["/student/makeup"]}><StudentMakeup /><LocationProbe /></MemoryRouter>);
 };
@@ -107,7 +113,7 @@ describe("StudentMakeup buttons", () => {
     });
 
     it("an empty list says there is nothing to make up", async () => {
-        useAuth.mockReturnValue({ firebaseUser: { uid: "s1" } });
+        useAuth.mockReturnValue(academyAuth);
         getStudentMakeups.mockResolvedValue({ sessions: [] });
         render(<MemoryRouter><StudentMakeup /></MemoryRouter>);
         expect(await screen.findByText("最近 60 天沒有缺席或請假的課。")).toBeInTheDocument();

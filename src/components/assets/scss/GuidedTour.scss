@@ -164,3 +164,8 @@
     font-size: 14px;
   }
 }
+
+/* The layer takes focus when the tour opens (keyboard / screen reader users); the card itself shows where they are. */
+.ae-tour-layer:focus {
+  outline: none;
+}

@@ -42,6 +42,8 @@ export const getCurrentWebPushStatus = async firebaseUser => {
 export const enableWebPush = async (firebaseUser, publicKey) => {
     const availability = getWebPushAvailability();
     if (!availability.supported) throw new Error(availability.reason);
+    // Check synchronously so a missing server key never surfaces as a raw TypeError after the permission prompt.
+    if (typeof publicKey !== "string" || !publicKey) throw new Error("推播設定尚未完成，請稍後再試。");
     // This must be the first asynchronous browser operation after the button click on iOS.
     if (Notification.permission === "default") {
         const permission = await Notification.requestPermission();

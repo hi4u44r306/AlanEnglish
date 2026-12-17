@@ -139,7 +139,8 @@ function MusicPlayer({
     const audioElement = useRef(null);
     const automaticTrackChangeRef = useRef(false);
     const internalTrackChangeRef = useRef(false);
-    const pendingPlaybackRef = useRef(Boolean(music));
+    // 重新掛載（例如離開登入後區域再回來）時，若卡片狀態是「已暫停」，不能自己從頭播放。
+    const pendingPlaybackRef = useRef(Boolean(music) && requestedPlaying !== false);
     const coverageRangesRef = useRef([]);
     const lastListenTimeRef = useRef(null);
     const lastListenWallClockRef = useRef(null);
@@ -164,6 +165,9 @@ function MusicPlayer({
     const currentTrackIdRef = useRef(music?.id);
     const pausePlaybackRef = useRef(pausePlayback);
     const previousRequestedPlayingRef = useRef(requestedPlaying);
+    const musicEffectRanRef = useRef(false);
+    const dispatchRef = useRef(dispatch);
+    dispatchRef.current = dispatch;
 
     const { firebaseUser, role } = useAuth();
 
@@ -230,6 +234,8 @@ function MusicPlayer({
             if (audio && !audio.paused) {
                 audio.pause();
             }
+            // 卸載後 pause 事件不會再進到 handlePause，要自己把卡片改回「播放」。
+            dispatchRef.current(setPlayPauseStatus(false));
         };
     }, []);
     const rewardStatus = rewardSummary?.reward_status && String(rewardSummary.reward_status.track_id) === String(trackId)
@@ -386,11 +392,20 @@ function MusicPlayer({
             return;
         }
 
-        internalTrackChangeRef.current =
-            true;
+        // 播放器自己換曲（下一首、自動播下一首）後，Redux 會把同一首再傳回來；
+        // 這時新曲目可能已經在播，不能再把「換曲中」旗標打開，否則之後的暫停不會同步到卡片。
+        // 第一次掛載沿用初始值（卡片是「已暫停」時就不自動播放）。
+        if (!musicEffectRanRef.current) {
+            musicEffectRanRef.current = true;
+            internalTrackChangeRef.current =
+                pendingPlaybackRef.current;
+        } else if (String(music.id) !== String(currentTrackIdRef.current)) {
+            internalTrackChangeRef.current =
+                true;
 
-        pendingPlaybackRef.current =
-            true;
+            pendingPlaybackRef.current =
+                true;
+        }
 
         if (
             Array.isArray(music.playbackQueue) &&
@@ -1490,7 +1505,7 @@ function MusicPlayer({
                 </span>
             </button>
             <AudioPlayer
-                autoPlay={!pausePlayback}
+                autoPlay={!pausePlayback && requestedPlaying !== false}
                 autoPlayAfterSrcChange={!pausePlayback}
                 preload="auto"
                 volume={0.5}

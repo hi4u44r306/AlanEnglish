@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { useAuth } from "../../auth/AuthContext";
 import { completeTourProgress, getTourProgress } from "../../services/tourService";
@@ -116,6 +116,9 @@ function GuidedTour() {
     const [activeTour, setActiveTour] = useState(null);
     const [stepIndex, setStepIndex] = useState(0);
     const [targetRect, setTargetRect] = useState(null);
+    const dialogRef = useRef(null);
+    const finishTourRef = useRef(null);
+    const tourOpen = Boolean(activeTour);
 
     const conversationPage = location.pathname === "/student/conversation";
     const step = activeTour?.steps?.[stepIndex] || null;
@@ -237,6 +240,31 @@ function GuidedTour() {
         }
     };
 
+    finishTourRef.current = finishTour;
+
+    // Basic dialog keyboard support: focus moves into the tour, Escape skips it (same as 跳過),
+    // and focus goes back to whatever opened it (e.g. the 使用教學 button) once it closes.
+    useEffect(() => {
+        if (!tourOpen) return undefined;
+        const activeElement = document.activeElement;
+        const trigger = activeElement && activeElement !== document.body && typeof activeElement.focus === "function"
+            ? activeElement
+            : null;
+        dialogRef.current?.focus();
+
+        const handleKeyDown = event => {
+            if (event.key !== "Escape") return;
+            event.preventDefault();
+            finishTourRef.current?.();
+        };
+        document.addEventListener("keydown", handleKeyDown);
+
+        return () => {
+            document.removeEventListener("keydown", handleKeyDown);
+            if (trigger?.isConnected && !trigger.closest("[aria-hidden='true']")) trigger.focus();
+        };
+    }, [tourOpen]);
+
     const nextStep = () => {
         if (!activeTour) return;
         if (stepIndex >= activeTour.steps.length - 1) {
@@ -263,7 +291,7 @@ function GuidedTour() {
         : { width: tooltipWidth, left: "50%", top: "50%", transform: "translate(-50%, -50%)" };
 
     return (
-        <div className="ae-tour-layer" role="dialog" aria-modal="true" aria-label={activeTour.title}>
+        <div ref={dialogRef} tabIndex={-1} className="ae-tour-layer" role="dialog" aria-modal="true" aria-label={activeTour.title}>
             {targetRect && (
                 <div
                     className="ae-tour-highlight"

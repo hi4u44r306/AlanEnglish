@@ -58,9 +58,9 @@ describe("MobileOffcanvasScrollGuard", () => {
         await waitFor(() => expect(isLocked()).toBe(true));
     });
 
-    it("ignores unrelated offcanvases (e.g. the student settings drawer has its own lock)", async () => {
+    it("ignores offcanvases that did not opt in (the student drawer now opts in; see the round2 test)", async () => {
         render(<MobileOffcanvasScrollGuard />);
-        addDrawer("ae-student-drawer offcanvas show");
+        addDrawer("some-other-drawer offcanvas show");
         await act(async () => { await Promise.resolve(); });
         expect(isLocked()).toBe(false);
     });
