@@ -8,7 +8,7 @@ const request = async (firebaseUser, body) => {
         body: JSON.stringify(body)
     });
     const result = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(result.error || "成本提醒服務暫時無法使用");
+    if (!response.ok) throw new Error(result?.error || "成本提醒服務暫時無法使用");
     return result;
 };
 export const getCostAlerts = firebaseUser => request(firebaseUser, { action: "status" });

@@ -1,7 +1,11 @@
 import { useEffect } from "react";
 import "../assets/scss/MobileOffcanvasScrollGuard.scss";
 
-const BLOCKING_SELECTOR = ".ae-mobile-offcanvas.show, .ae-mobile-offcanvas.showing";
+// `.ae-mobile-offcanvas` is MainNavbar's staff/visitor drawer. `.ae-scroll-guarded-offcanvas` opts any other
+// drawer (e.g. the student settings drawer) into the same iOS lock without inheriting the staff drawer's layout CSS.
+// Bootstrap's own `overflow: hidden` on <body> does not stop iOS Safari from scrolling the page behind a drawer.
+const GUARDED_DRAWERS = [".ae-mobile-offcanvas", ".ae-scroll-guarded-offcanvas"];
+const BLOCKING_SELECTOR = GUARDED_DRAWERS.flatMap(drawer => [`${drawer}.show`, `${drawer}.showing`]).join(", ");
 
 const clearBootstrapScrollResidue = () => {
     if (typeof document === "undefined") return;

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FiRefreshCw } from "react-icons/fi";
 import { useAuth } from "../../auth/AuthContext";
 import { getWordIslandClassOverview, getWordIslandReportBootstrap } from "../../services/wordIslandReportService";
@@ -64,17 +64,24 @@ export default function TeacherWordIsland() {
         return () => { alive = false; };
     }, [firebaseUser]);
 
+    // 快速切換班級時，只採用最後一次的回覆，避免畫面停在 E3 卻顯示 E1 的學生；離開頁面後也不再更新。
+    const request = useRef(0);
+    useEffect(() => () => { request.current += 1; }, []);
     const load = useCallback(async code => {
         if (!code) return;
+        const token = request.current + 1;
+        request.current = token;
         setLoading(true);
         setError("");
         try {
-            setOverview(await getWordIslandClassOverview(firebaseUser, code));
+            const result = await getWordIslandClassOverview(firebaseUser, code);
+            if (token === request.current) setOverview(result);
         } catch (reason) {
+            if (token !== request.current) return;
             setOverview(null);
             setError(reason?.message || "讀取失敗");
         } finally {
-            setLoading(false);
+            if (token === request.current) setLoading(false);
         }
     }, [firebaseUser]);
 

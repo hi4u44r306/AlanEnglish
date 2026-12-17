@@ -1,13 +1,22 @@
 # Alan English 專案狀態
 
-### 全站單元測試盤點與播放器等 19 個 bug 修正（2026-12-11，分支 `test/full-unit-coverage`；**已開 PR、尚未合併與部署**）
+### 全站除錯第二輪：13 個 bug 修正與整合測試（2026-12-17，分支 `test/full-unit-coverage-round2`；隨本 PR 合併後由 Cloudflare 部署）
+
+- 使用者要求再跑一輪全站除錯。新增 49 個測試檔，包含真的 Redux＋教材卡片＋播放器的整合測試；清單與 bug 詳情見 `docs/testing/unit-test-inventory.md` 第八節。
+- 修正：離開登入後頁面再回來播放器自己播、自動下一首後暫停不同步卡片、iPhone 學生設定抽屜背景可捲、補課頁限英文班學生、Esc 關閉使用教學與補課確認視窗、單字島送出中可關視窗與注音選字 Enter、老師單字島快速換班顯示錯班、Boss 預覽靜音後仍有聲音、PDF 擷取重選同檔沒反應、推播設定缺漏顯示英文錯誤、成本提醒錯誤訊息、全站錯誤處理重複；刪除「好友與戰績」死程式碼。
+- 只改前端，沒有後端、migration 或資料變更；80% 有效聆聽、noInteraction 規則未改。補課頁的後端 `attendance-manager` 本來就會拒絕非在學英文班學生（只讀確認）。
+- 驗證：全站 Jest 285 組、2,341 項（1 項原本略過，其餘通過）；`CI=true npm run build` 成功；`git diff --check` 乾淨；ESLint 零警告。
+- 要真機確認：iPhone 學生設定抽屜背景是否不再滑動、注音／拼音輸入法在單字島按 Enter、Boss 預覽音效解鎖與靜音、離開再回登入後頁面不會自己出聲。
+- 後續：清理沒人使用的舊檔（AddMusic、AddMusicV2、WordChallenge 等）；從抽屜開使用教學時背景捲動鎖被解除。
+
+### 全站單元測試盤點與播放器等 19 個 bug 修正（2026-12-11，PR #690 已合併（`7d80c41e`）並上線）
 
 - 使用者回報「按鈕沒反應」「播放器按暫停還在響」。盤點全站並新增 48 個測試檔（播放器、口說錄音、會話、導覽、表單、服務與工具），清單在 `docs/testing/unit-test-inventory.md`。
 - 主因：教材卡片的播放／暫停只改 Redux，播放器沒有跟著做；已讓 `Containerfull` 把 `playingStatus` 傳給 `MusicPlayer` 並同步。另修播放器卸載不停聲、播完存紀錄期間離開仍自動播、iPhone 擋播放時狀態錯、曲目缺 id 當掉；以及 TTS 重播、口說／會話麥克風與示範音、導覽捲動鎖、點名頁讀取失敗、建立學生按鈕、倒數 NaN 等，共 19 項（詳見盤點清單第七節）。
 - 只改前端，沒有後端、migration 或資料變更。80% 有效聆聽、noInteraction、session 規則未改，原有測試全部通過。
 - 驗證：全站 Jest 236 組、1,858 項（1 項原本略過，其餘通過）；`CI=true npm run build` 成功；`git diff --check` 乾淨。
-- 尚未驗證：iPhone Safari 自動播放／鎖定畫面、實機麥克風燈、R2 預簽網址過期續播、safe area。
-- 後續：學生設定抽屜 iPhone 捲動防護、`/student/makeup` 未限定英文班、Escape 關閉導覽與補課確認視窗、刪除「好友與戰績」死程式碼。
+- 上線驗收（2026-12-11）：Cloudflare Workers Build 成功；正式站程式含播放器與點名頁修正；首頁、試上課頁正常。用擁有者 Chrome 的學生測試帳號（Test 2）在正式站實測：卡片暫停真的停、再按從原位置繼續、快速連按、換曲、下方暫停鍵與卡片同步、進單字島自動暫停且回來不自動播、手機全螢幕播放器（以程式觸發）皆正常，主控台無錯誤。
+- 未驗證：切換分頁自動暫停（自動化無法模擬）、手機寬度外觀（Chrome 視窗最大化無法縮小）、iPhone Safari 自動播放／鎖定畫面、實機麥克風燈、R2 預簽網址過期續播、safe area。後續項目已在第二輪處理（見上方）。
 
 ### 修正 3 項過時測試（2026-12-09，分支 `fix/stale-showcase-notification-tests`）
 

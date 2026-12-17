@@ -29,6 +29,12 @@ const percent = value => Math.round(value * 100);
 // Drawn as SVG: a "♥" character can render as a colour emoji that ignores CSS, which made lost hearts look full.
 // Battle sounds are synthesized (see sound.mjs). Browsers only allow audio after a tap, so the first tap anywhere
 // unlocks them; nothing plays while the tab is in the background.
+// Cues are scheduled up to ~3 s ahead (victory, coins), so muting or leaving the tab closes the whole context:
+// that cuts sounds already queued, and the next tap opens a fresh one.
+function silence(held) {
+  const context = held.context; held.context = null;
+  try {Promise.resolve(context?.close?.()).catch(() => {});} catch { /* already closed */ }
+}
 function useBattleSound() {
   const store = useRef({context: null, muted: false}), [muted, setMuted] = useState(false);
   useEffect(() => {
@@ -38,8 +44,9 @@ function useBattleSound() {
       if (!held.context && Context) held.context = new Context();
       held.context?.resume?.();
     };
-    window.addEventListener('pointerdown', unlock);
-    return () => {window.removeEventListener('pointerdown', unlock); held.context?.close?.(); held.context = null;};
+    const hidden = () => {if (document.hidden) silence(held);}, leave = () => silence(held);
+    window.addEventListener('pointerdown', unlock); document.addEventListener('visibilitychange', hidden); window.addEventListener('pagehide', leave);
+    return () => {window.removeEventListener('pointerdown', unlock); document.removeEventListener('visibilitychange', hidden); window.removeEventListener('pagehide', leave); silence(held);};
   }, []);
   function play(name, delay = 0, volume = 0.7) {
     const held = store.current, cue = BATTLE_SOUNDS[name];
@@ -47,7 +54,7 @@ function useBattleSound() {
     const out = held.context.createGain(); out.gain.value = volume; out.connect(held.context.destination);
     cue(held.context, out, held.context.currentTime + 0.02 + delay);
   }
-  return {play, muted, toggle() {store.current.muted = !store.current.muted; setMuted(store.current.muted);}};
+  return {play, muted, toggle() {store.current.muted = !store.current.muted; if (store.current.muted) silence(store.current); setMuted(store.current.muted);}};
 }
 const HEART = 'M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z';
 // Mock-ups only: where the game character would appear outside the battle. Nothing here is saved.

@@ -217,7 +217,7 @@ const StudentNavbar = ({
 
             {typeof document === "undefined" ? bottomNavigation : createPortal(bottomNavigation, document.body)}
 
-            <Offcanvas id="student-navigation-drawer" show={drawerOpen} onHide={closeDrawer} onExited={handleDrawerExited} placement="end" className="ae-student-drawer is-menu" backdrop scroll={false}>
+            <Offcanvas id="student-navigation-drawer" show={drawerOpen} onHide={closeDrawer} onExited={handleDrawerExited} placement="end" className="ae-student-drawer is-menu ae-scroll-guarded-offcanvas" backdrop scroll={false}>
                 <Offcanvas.Header closeButton closeLabel="關閉選單">
                     <div><strong>設定</strong><small>{profileName}</small></div>
                 </Offcanvas.Header>

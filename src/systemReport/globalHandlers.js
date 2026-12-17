@@ -40,12 +40,25 @@ export const handleChunkFailure = async error => {
     });
 };
 
+let uninstallGlobalHandlers = null;
+
+// Installing twice (hot reload, tests) must not double every report; the returned function removes the handlers.
 export const installGlobalHandlers = () => {
+    if (uninstallGlobalHandlers) return uninstallGlobalHandlers;
     const handle = (error, fallbackMessage) => {
         const text = `${error?.message || error || fallbackMessage || ""}`;
         if (IGNORE_PATTERN.test(text)) return;
-        if (isChunkError(error || { message: text })) handleChunkFailure(error || { name: "ChunkLoadError", message: text });
+        // A failure inside the handler must not become a new unhandled rejection that is handled again.
+        if (isChunkError(error || { message: text })) handleChunkFailure(error || { name: "ChunkLoadError", message: text }).catch(() => {});
     };
-    window.addEventListener("error", event => handle(event.error, event.message));
-    window.addEventListener("unhandledrejection", event => handle(event.reason));
+    const onError = event => handle(event.error, event.message);
+    const onRejection = event => handle(event.reason);
+    window.addEventListener("error", onError);
+    window.addEventListener("unhandledrejection", onRejection);
+    uninstallGlobalHandlers = () => {
+        window.removeEventListener("error", onError);
+        window.removeEventListener("unhandledrejection", onRejection);
+        uninstallGlobalHandlers = null;
+    };
+    return uninstallGlobalHandlers;
 };

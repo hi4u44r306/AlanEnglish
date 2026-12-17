@@ -1,7 +1,7 @@
 # 全站單元測試盤點清單
 
 - 建立日期：2026-12-11
-- 分支：`test/full-unit-coverage`（基準 `main` 31e33ce1）
+- 分支：第一輪 `test/full-unit-coverage`（PR 690，2026-12-11 已上線）；第二輪 `test/full-unit-coverage-round2`
 - 目的：使用者回報「按鈕按了沒反應」、「播放器按暫停卻還在響」。本文件列出全站需要測試的單元、每個單元的互動、要測的情境，以及目前是否有測試。
 - 測試工具：Jest ＋ React Testing Library（`CI=true npx react-scripts test --watchAll=false <路徑>`）。
 
@@ -103,9 +103,44 @@
 - `RewardsAdmin` 刪除與上傳圖片沒有防連點（刪除前有確認，風險低）。
 - 「好友與戰績」選單項目只在非學生的選單分支內，學生實際看不到，屬於可刪的死程式碼。
 
+## 八、第二輪（2026-12-17，分支 `test/full-unit-coverage-round2`）
+
+- 範圍：第一輪記下沒修的問題、第一輪沒涵蓋的頁面（單字島、團隊 Boss、管理後台上傳、商店、其餘服務與 hooks），以及第一輪修正周邊的整合測試（真的 Redux＋真的教材卡片＋真的播放器）。
+- 新增 49 個測試檔；全站 285 組、2,341 項測試（1 項原本略過，其餘通過）。沒有測試的原始碼檔從 185 個降到 149 個（其中有些是確認沒人使用的舊檔，見下方）。
+- `CI=true npm run build` 成功；`git diff --check` 乾淨；改過的檔案 ESLint 零警告。
+
+| # | 使用者會遇到的情況 | 檔案 |
+| --- | --- | --- |
+| 20 | 離開登入後頁面（回首頁或登出）再回來，播放器自己從頭開始播；卡片還顯示「正在聆聽」 | `MusicPlayer.jsx` |
+| 21 | 按「下一首」或自動下一首後，再按播放器暫停，卡片仍顯示「暫停」、注意力計時繼續跑 | `MusicPlayer.jsx` |
+| 22 | iPhone 打開學生設定抽屜時，背景頁面還會跟著滑 | `MobileOffcanvasScrollGuard.jsx`、`StudentNavbar.jsx` |
+| 23 | 網購者與試用者可以進入補課頁並看到作業連結（後端本來就會擋，資料不會外洩） | `StudentMakeup.jsx` |
+| 24 | 使用教學、補課確認視窗不能用 Esc 關閉；補課確認視窗點背景不能關 | `GuidedTour.jsx`、`StudentMakeup.jsx` |
+| 25 | 單字島答案送出中就能關掉視窗，剛答對的格子看起來還沒佔領 | `WordIsland.jsx` |
+| 26 | 單字島用注音／拼音選字時按 Enter，可能把還沒打完的字送出（只有一次機會） | `WordIsland.jsx` |
+| 27 | 老師快速切換班級時，畫面停在 E3 卻顯示 E1 的學生 | `TeacherWordIsland.jsx` |
+| 28 | Boss 預覽頁按「關閉音效」後，勝利音樂和金幣聲還會再響約 3 秒；切到別的 App 也還在響 | `TeamBossSpeakingPreview/Preview.jsx` |
+| 29 | 從 PDF 擷取圖片失敗後，再選同一個 PDF 完全沒反應 | `SpeakingPdfImageCropper.jsx` |
+| 30 | 開啟推播時伺服器設定不完整，學生看到英文錯誤訊息 | `webPushService.js` |
+| 31 | 成本提醒服務回傳空內容時，錯誤訊息變成看不懂的程式錯誤 | `costAlertService.js` |
+| 32 | 全站錯誤處理本身出錯時會無限重複處理；重複安裝時每個錯誤處理兩次 | `systemReport/globalHandlers.js` |
+
+其他：刪除學生看不到的「好友與戰績」選單死程式碼；員工／訪客抽屜關閉鈕的名稱改為「關閉選單」。
+
+確認沒人使用的舊檔（沒有寫測試，可另外清理）：`AddMusic.jsx`、`AddMusicV2.jsx`、`LearningLevel.jsx`、`GetHW.jsx`、`WordChallenge.jsx`、`fragment/SearchBar.jsx`、`fragment/BirthdaySelect.jsx`、`fragment/BossChallengeEntry.jsx`，以及只被未使用元件引用的 `useTeamBossBattle.js`、`teamBossGameService.js`、`teamBossReceiptJournal.js`（其中 `useTeamBossBattle` 換場次時不清快取，日後重新啟用前要先修）。
+
+這輪看到但沒修：
+
+- 從抽屜按「使用教學」時，抽屜關閉後背景捲動鎖會被解除（員工抽屜原本就如此）。
+- 老師單字島頁讀取班級清單失敗時，「重新整理」按鈕維持停用，只能重新整理整頁。
+- 多個服務用 `{ action, ...payload }`，payload 若帶 `action` 會蓋掉原本的動作（目前沒有呼叫端這樣做）。
+- 音檔上傳前端沒有檔案大小上限，靠後端擋。
+
+行為提醒（第一輪就有的改變）：口說「先聽本關教材」頁進入與離開時，教材播放器會真的暫停，離開後不會自己恢復。
+
 ## 附錄：全站檔案清單（是否已有測試）
 
-以下為本次完成後重新產生的清單。「互動點」是檔案中 `onClick`／`onChange`／`onSubmit`／`addEventListener` 出現的次數，用來排優先順序。「有」表示同名測試檔存在。
+以下為第二輪完成後重新產生的清單。「互動點」是檔案中 `onClick`／`onChange`／`onSubmit`／`addEventListener` 出現的次數。「有」表示同名測試檔存在。
 
 ### `src/actions`（0/1 有測試）
 
@@ -138,11 +173,11 @@
 | RoleHomeRedirect.jsx | 29 | 0 | 有 |
 | authService.js | 153 | 0 | 有 |
 
-### `src/components/Pages`（92/143 有測試）
+### `src/components/Pages`（103/143 有測試）
 
 | 檔案 | 行數 | 互動點 | 測試 |
 | --- | ---: | ---: | --- |
-| AIMaterialGenerator.jsx | 568 | 16 | — |
+| AIMaterialGenerator.jsx | 568 | 16 | 有 |
 | AcademyInviteSignup.jsx | 266 | 9 | 有 |
 | AcademyPasswordReset.jsx | 99 | 4 | 有 |
 | AcademyStudentCsvImport.jsx | 439 | 9 | 有 |
@@ -151,12 +186,12 @@
 | AccountSecurity.jsx | 65 | 4 | 有 |
 | AddMusic.jsx | 1554 | 14 | — |
 | AddMusicV2.jsx | 647 | 14 | — |
-| AddMusicV3.jsx | 826 | 23 | — |
+| AddMusicV3.jsx | 826 | 23 | 有 |
 | AdminClassMaterials.jsx | 164 | 9 | 有 |
 | AdminCreateStaff.jsx | 141 | 9 | 有 |
-| AdminMaterialPackages.jsx | 36 | 11 | — |
-| AdminStoreOrders.jsx | 23 | 3 | — |
-| AdminStudentLifecycle.jsx | 33 | 3 | — |
+| AdminMaterialPackages.jsx | 36 | 11 | 有 |
+| AdminStoreOrders.jsx | 23 | 3 | 有 |
+| AdminStudentLifecycle.jsx | 33 | 3 | 有 |
 | AdminSupport.jsx | 51 | 1 | — |
 | AlphabetAutomaticRecorder.jsx | 477 | 6 | 有 |
 | ApiUsageAdmin.jsx | 91 | 3 | 有 |
@@ -219,9 +254,9 @@
 | SpeakingHeaderTools.jsx | 8 | 0 | — |
 | SpeakingLearningJourney.jsx | 26 | 0 | 有 |
 | SpeakingLessonPreparation.jsx | 27 | 0 | 有 |
-| SpeakingManualStandardEditor.jsx | 120 | 9 | — |
+| SpeakingManualStandardEditor.jsx | 120 | 9 | 有 |
 | SpeakingMapEntry.jsx | 61 | 4 | 有 |
-| SpeakingPdfImageCropper.jsx | 148 | 4 | — |
+| SpeakingPdfImageCropper.jsx | 148 | 4 | 有 |
 | SpeakingPictureQuestionSetEditor.jsx | 304 | 28 | 有 |
 | SpeakingPracticeSteps.jsx | 269 | 5 | 有 |
 | SpeakingPronunciationRecorder.jsx | 367 | 6 | 有 |
@@ -231,9 +266,9 @@
 | SpeakingSelectedImagePreview.jsx | 26 | 0 | — |
 | SpeakingVisualAid.jsx | 58 | 0 | 有 |
 | StoreAuthPage.jsx | 105 | 5 | 有 |
-| StoreCart.jsx | 21 | 2 | — |
+| StoreCart.jsx | 21 | 2 | 有 |
 | StoreCatalog.jsx | 77 | 2 | 有 |
-| StoreCheckout.jsx | 59 | 3 | — |
+| StoreCheckout.jsx | 59 | 3 | 有 |
 | StoreHeader.jsx | 129 | 6 | 有 |
 | StoreOrders.jsx | 39 | 1 | — |
 | StorePasswordPage.jsx | 51 | 4 | 有 |
@@ -242,7 +277,7 @@
 | StoreVerificationPage.jsx | 60 | 0 | 有 |
 | StudentAssignments.jsx | 891 | 11 | 有 |
 | StudentChallenges.jsx | 86 | 0 | 有 |
-| StudentMakeup.jsx | 142 | 6 | 有 |
+| StudentMakeup.jsx | 167 | 8 | 有 |
 | StudentMaterials.jsx | 24 | 1 | 有 |
 | StudentNotifications.jsx | 129 | 4 | 有 |
 | StudentOnboarding.jsx | 367 | 15 | 有 |
@@ -251,11 +286,11 @@
 | Support.jsx | 78 | 8 | 有 |
 | TeacherAssignments.jsx | 1129 | 41 | 有 |
 | TeacherAttendance.jsx | 418 | 32 | 有 |
-| TeacherWordIsland.jsx | 191 | 4 | 有 |
+| TeacherWordIsland.jsx | 198 | 4 | 有 |
 | TextbookSpeakingChallenge.jsx | 697 | 16 | 有 |
 | TrialLesson.jsx | 168 | 7 | 有 |
 | TrialPictures.jsx | 17 | 0 | — |
-| UnitProfitCalculator.jsx | 45 | 2 | — |
+| UnitProfitCalculator.jsx | 45 | 2 | 有 |
 | User.jsx | 134 | 1 | 有 |
 | WeeklyLineChart.jsx | 64 | 1 | — |
 | WeeklyReport.jsx | 437 | 14 | 有 |
@@ -265,9 +300,9 @@
 | WeeklyReportUnsubscribe.jsx | 87 | 1 | 有 |
 | WeightTracker.jsx | 0 | 0 | — |
 | WordChallenge.jsx | 560 | 12 | 有 |
-| WordIsland.jsx | 498 | 13 | 有 |
+| WordIsland.jsx | 516 | 13 | 有 |
 | WordIslandImmersive.jsx | 218 | 13 | — |
-| WordIslandMap.jsx | 158 | 5 | — |
+| WordIslandMap.jsx | 158 | 5 | 有 |
 | WorkbookOneFoundationChallenge.jsx | 486 | 9 | 有 |
 | WorkbookOnePictureChallenge.jsx | 309 | 8 | 有 |
 | WorkbookOnePictureContentAdmin.jsx | 178 | 13 | 有 |
@@ -286,14 +321,14 @@
 | supabase-config.js | 14 | 0 | — |
 | theme.js | 74 | 0 | — |
 
-### `src/components/Pages/TeamBossSpeakingPreview`（0/2 有測試）
+### `src/components/Pages/TeamBossSpeakingPreview`（2/2 有測試）
 
 | 檔案 | 行數 | 互動點 | 測試 |
 | --- | ---: | ---: | --- |
-| Preview.jsx | 229 | 21 | — |
-| useLocalRecording.js | 57 | 1 | — |
+| Preview.jsx | 236 | 21 | 有 |
+| useLocalRecording.js | 57 | 1 | 有 |
 
-### `src/components/fragment`（22/67 有測試）
+### `src/components/fragment`（24/67 有測試）
 
 | 檔案 | 行數 | 互動點 | 測試 |
 | --- | ---: | ---: | --- |
@@ -320,7 +355,7 @@
 | Developer.jsx | 44 | 0 | — |
 | EditMainNavbar.jsx | 1483 | 13 | — |
 | Gamesetting.jsx | 17 | 1 | — |
-| GuidedTour.jsx | 311 | 6 | 有 |
+| GuidedTour.jsx | 339 | 7 | 有 |
 | InstallEntry.jsx | 22 | 0 | — |
 | LearningStreakCard.jsx | 50 | 1 | 有 |
 | LessonVideoDialog.jsx | 181 | 4 | 有 |
@@ -332,10 +367,10 @@
 | MaterialsNavigator.jsx | 129 | 6 | 有 |
 | Menu.jsx | 17 | 0 | — |
 | MicrophonePermissionHelp.jsx | 6 | 0 | — |
-| MobileOffcanvasScrollGuard.jsx | 182 | 4 | 有 |
+| MobileOffcanvasScrollGuard.jsx | 186 | 4 | 有 |
 | MusicCard.jsx | 216 | 2 | 有 |
 | MusicCardContainer.jsx | 22 | 0 | — |
-| MusicPlayer.jsx | 1782 | 26 | 有 |
+| MusicPlayer.jsx | 1797 | 26 | 有 |
 | Name.jsx | 11 | 0 | — |
 | NicknameChangeNotice.jsx | 21 | 0 | — |
 | PlaybackPausedDialog.jsx | 58 | 3 | 有 |
@@ -355,13 +390,13 @@
 | StudentLoginCardDownloads.jsx | 91 | 3 | 有 |
 | StudentNavbar.jsx | 239 | 11 | 有 |
 | StudentSettingsGroup.jsx | 12 | 0 | — |
-| TeacherClassPermissions.jsx | 64 | 2 | — |
+| TeacherClassPermissions.jsx | 64 | 2 | 有 |
 | TeamBossClassProfileCard.jsx | 31 | 3 | — |
 | TeamBossContinuousArt.jsx | 43 | 0 | — |
 | TeamBossEncounterArt.jsx | 33 | 2 | — |
 | TeamBossEncounterFx.jsx | 48 | 1 | — |
 | TeamBossNativeArt.jsx | 38 | 0 | — |
-| TeamBossNativeBattle.jsx | 120 | 8 | — |
+| TeamBossNativeBattle.jsx | 120 | 8 | 有 |
 | TeamBossRelicBattleDetails.jsx | 20 | 0 | — |
 | TeamBossResults.jsx | 13 | 0 | — |
 
@@ -433,22 +468,22 @@
 | native-action-assets.js | 5 | 0 | — |
 | native-assets.js | 48 | 0 | — |
 
-### `src/hooks`（7/13 有測試）
+### `src/hooks`（11/13 有測試）
 
 | 檔案 | 行數 | 互動點 | 測試 |
 | --- | ---: | ---: | --- |
 | useCachedStudentAvatarUrl.js | 30 | 2 | 有 |
-| useRewardGoal.js | 26 | 0 | — |
+| useRewardGoal.js | 26 | 0 | 有 |
 | useSpeakingAttention.js | 52 | 2 | 有 |
 | useSpeakingFocusLock.js | 58 | 0 | 有 |
 | useStaffPageQuery.js | 38 | 1 | 有 |
-| useStaffView.js | 29 | 1 | — |
+| useStaffView.js | 29 | 1 | 有 |
 | useStudentLearningResume.js | 18 | 0 | — |
 | useStudentPageQuery.js | 59 | 1 | 有 |
 | useStudentWarmup.js | 60 | 0 | 有 |
 | useTeamBossBattle.js | 37 | 0 | — |
-| useTeamBossSound.js | 33 | 1 | — |
-| useTrialSpeaking.js | 99 | 0 | — |
+| useTeamBossSound.js | 33 | 1 | 有 |
+| useTrialSpeaking.js | 99 | 0 | 有 |
 | useUnsavedChanges.js | 57 | 4 | 有 |
 
 ### `src`（0/1 有測試）
@@ -472,50 +507,50 @@
 | musicReducer.js | 71 | 0 | — |
 | reducer.js | 7 | 0 | — |
 
-### `src/services`（24/44 有測試）
+### `src/services`（38/44 有測試）
 
 | 檔案 | 行數 | 互動點 | 測試 |
 | --- | ---: | ---: | --- |
 | academyStudentService.js | 459 | 0 | 有 |
-| aiMaterialService.js | 145 | 0 | — |
+| aiMaterialService.js | 145 | 0 | 有 |
 | appShellCache.js | 87 | 0 | 有 |
 | assignmentService.js | 40 | 0 | 有 |
-| attendanceService.js | 30 | 0 | — |
-| authEmailService.js | 33 | 0 | — |
+| attendanceService.js | 30 | 0 | 有 |
+| authEmailService.js | 33 | 0 | 有 |
 | billingService.js | 12 | 0 | 有 |
-| catalogAdminService.js | 12 | 0 | — |
-| commerceService.js | 23 | 0 | — |
+| catalogAdminService.js | 12 | 0 | 有 |
+| commerceService.js | 23 | 0 | 有 |
 | contentAccessService.js | 9 | 0 | 有 |
-| costAlertService.js | 18 | 0 | — |
+| costAlertService.js | 18 | 0 | 有 |
 | edgeFunctionClient.js | 43 | 0 | 有 |
 | gamificationService.js | 158 | 0 | 有 |
-| guardianEmailService.js | 9 | 0 | — |
+| guardianEmailService.js | 9 | 0 | 有 |
 | guardianWeeklyUnsubscribeService.js | 15 | 0 | — |
 | learningActivityService.js | 82 | 0 | 有 |
 | learningProgressService.js | 13 | 0 | 有 |
-| linkService.js | 33 | 0 | — |
+| linkService.js | 33 | 0 | 有 |
 | listeningService.js | 103 | 0 | 有 |
 | localSpeakingRecognizer.js | 131 | 0 | 有 |
 | membershipService.js | 71 | 0 | 有 |
-| musicAdminService.js | 116 | 0 | — |
+| musicAdminService.js | 116 | 0 | 有 |
 | pdfBookSplitter.js | 117 | 0 | 有 |
 | pronunciationCoachService.js | 92 | 0 | 有 |
 | reviewService.js | 75 | 0 | 有 |
 | speakingChallengeService.js | 46 | 0 | 有 |
 | speakingContentService.js | 227 | 0 | 有 |
 | staffPageCache.js | 85 | 0 | 有 |
-| storeService.js | 28 | 0 | — |
+| storeService.js | 28 | 0 | 有 |
 | studentCommerceDisplay.js | 37 | 0 | 有 |
 | studentLearningResume.js | 109 | 1 | 有 |
 | studentPageCache.js | 187 | 3 | 有 |
 | studentSocialService.js | 9 | 0 | 有 |
-| supportService.js | 28 | 0 | — |
+| supportService.js | 28 | 0 | 有 |
 | teacherAssignmentDraft.js | 79 | 0 | 有 |
 | teamBossGameService.js | 309 | 0 | — |
 | teamBossReceiptJournal.js | 115 | 0 | — |
-| tourService.js | 32 | 0 | — |
-| webPushService.js | 99 | 0 | — |
-| weeklyReportService.js | 41 | 0 | — |
+| tourService.js | 32 | 0 | 有 |
+| webPushService.js | 101 | 0 | 有 |
+| weeklyReportService.js | 41 | 0 | 有 |
 | wordChallengeBank.js | 49 | 0 | — |
 | wordChallengeLocalProgress.js | 55 | 0 | — |
 | wordChallengeService.js | 27 | 0 | 有 |
@@ -528,14 +563,14 @@
 | StoreContext.jsx | 68 | 0 | — |
 | storeSupabase.js | 14 | 0 | — |
 
-### `src/systemReport`（0/9 有測試）
+### `src/systemReport`（2/9 有測試）
 
 | 檔案 | 行數 | 互動點 | 測試 |
 | --- | ---: | ---: | --- |
 | RouteErrorBoundary.jsx | 9 | 0 | — |
 | SystemErrorBoundary.jsx | 49 | 0 | — |
-| SystemReportHost.jsx | 114 | 7 | — |
-| globalHandlers.js | 51 | 2 | — |
+| SystemReportHost.jsx | 114 | 7 | 有 |
+| globalHandlers.js | 64 | 2 | 有 |
 | pendingReport.js | 22 | 0 | — |
 | reloadGuard.js | 50 | 0 | — |
 | reportBus.js | 32 | 0 | — |
@@ -550,7 +585,7 @@
 | ThemeRoleBridge.jsx | 9 | 0 | — |
 | ThemeSelect.jsx | 31 | 1 | — |
 
-### `src/utils`（40/46 有測試）
+### `src/utils`（41/46 有測試）
 
 | 檔案 | 行數 | 互動點 | 測試 |
 | --- | ---: | ---: | --- |
@@ -564,7 +599,7 @@
 | centerOnLevel.js | 39 | 1 | 有 |
 | emailValidation.js | 22 | 0 | 有 |
 | focusRate.js | 13 | 0 | 有 |
-| installGuide.js | 83 | 2 | — |
+| installGuide.js | 83 | 2 | 有 |
 | learningStreakBadges.js | 35 | 0 | 有 |
 | linkSort.js | 25 | 0 | 有 |
 | listeningCoverage.js | 61 | 0 | 有 |

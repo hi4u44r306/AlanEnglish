@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
 import { FiCheck, FiCheckSquare, FiHeadphones, FiVideo } from "react-icons/fi";
 import { useAuth } from "../../auth/AuthContext";
 import { completeMakeupItem, getStudentMakeups } from "../../services/attendanceService";
@@ -11,8 +11,17 @@ const formatDate = value => {
     return `${Number(month)} 月 ${Number(day)} 日`;
 };
 
+// 補課 belongs to the same students as 作業 (AGENTS.md §7): enrolled academy students only.
+// Textbook customers and trial users never see it; the attendance-manager function also refuses them.
+const canUseMakeup = profile => (
+    profile?.learner_type === "academy_student"
+    && profile?.membership?.is_active === true
+    && profile?.membership?.effective_access?.features?.assignments === true
+);
+
 const StudentMakeup = () => {
-    const { firebaseUser } = useAuth();
+    const { firebaseUser, studentProfile } = useAuth();
+    const allowed = canUseMakeup(studentProfile);
     const [sessions, setSessions] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
@@ -24,6 +33,7 @@ const StudentMakeup = () => {
     const noteVideoOpened = id => setOpenedVideoIds(current => new Set(current).add(id));
 
     const load = useCallback(async () => {
+        if (!allowed) return;
         setLoading(true);
         setError("");
         try {
@@ -34,9 +44,22 @@ const StudentMakeup = () => {
         } finally {
             setLoading(false);
         }
-    }, [firebaseUser]);
+    }, [allowed, firebaseUser]);
 
     useEffect(() => { load(); }, [load]);
+
+    // Escape cancels the confirm dialog (never confirms it).
+    const confirmOpen = Boolean(confirmItem);
+    useEffect(() => {
+        if (!confirmOpen) return undefined;
+        const handleKeyDown = event => {
+            if (event.key !== "Escape") return;
+            event.preventDefault();
+            setConfirmItem(null);
+        };
+        document.addEventListener("keydown", handleKeyDown);
+        return () => document.removeEventListener("keydown", handleKeyDown);
+    }, [confirmOpen]);
 
     const markDone = async item => {
         setConfirmItem(null);
@@ -84,6 +107,8 @@ const StudentMakeup = () => {
         return <button type="button" className="attendance-secondary" disabled={markingId === item.id} onClick={() => setConfirmItem(item)}><FiCheck aria-hidden="true" />{item.item_type === "video" ? "我看完了" : "我完成了"}</button>;
     };
 
+    if (!allowed) return <Navigate to="/student/settings" replace />;
+
     const pending = sessions.reduce((total, session) => total + session.items.filter(item => !item.done).length, 0);
 
     return (
@@ -126,7 +151,7 @@ const StudentMakeup = () => {
                 </ol>
             </section>)}
 
-            {confirmItem && <div className="attendance-confirm-backdrop" role="presentation">
+            {confirmItem && <div className="attendance-confirm-backdrop" role="presentation" onClick={event => { if (event.target === event.currentTarget) setConfirmItem(null); }}>
                 <section className="attendance-confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="makeup-confirm-title">
                     <h2 id="makeup-confirm-title">確定已經{confirmItem.item_type === "video" ? "看完" : "完成"}「{confirmItem.title}」了嗎？</h2>
                     <div>

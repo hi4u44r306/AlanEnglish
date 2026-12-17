@@ -100,7 +100,7 @@ describe("MainNavbar staff drawer open / close", () => {
         await openDrawer();
         expect(toggle).toHaveAttribute("aria-expanded", "true");
         expect(isLocked()).toBe(true);
-        fireEvent.click(within(drawer()).getByRole("button", { name: "Close" }));
+        fireEvent.click(within(drawer()).getByRole("button", { name: "關閉選單" }));
         await waitForDrawerGone();
         expect(toggle).toHaveAttribute("aria-expanded", "false");
         expect(isLocked()).toBe(false);

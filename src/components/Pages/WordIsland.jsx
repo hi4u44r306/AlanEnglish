@@ -123,9 +123,24 @@ function QuestionSheet({ gloss, pattern, submit, onClose, upgrade = false, pract
         };
     }, []);
 
+    // 注音／拼音輸入法選字時按 Enter 是「確定這個字」，不能當成送出（只有一次機會）。
+    // Safari 會在 compositionend 之後才送出 keyCode 229 的 Enter，所以兩種情況都要擋。
+    // Android 鍵盤的一般 Enter 也常回報 229，所以 229 只在剛選完字的瞬間擋。
+    const composing = useRef(false);
+    const compositionEndedAt = useRef(0);
+    const onKeyDown = event => {
+        const justComposed = event.keyCode === 229 && Date.now() - compositionEndedAt.current < 300;
+        if (event.key === "Enter" && (composing.current || event.nativeEvent?.isComposing || justComposed)) event.preventDefault();
+    };
+
+    // 送出中不能關掉：否則島會在答案記下前就重新整理，剛答對的格子看起來還沒佔領。
+    const close = () => {
+        if (!lock.current) onClose();
+    };
+
     const onSubmit = async event => {
         event.preventDefault();
-        if (lock.current || outcome || !lettersOnly(typed)) return;
+        if (lock.current || composing.current || outcome || !lettersOnly(typed)) return;
         lock.current = true;
         setBusy(true);
         try {
@@ -141,9 +156,9 @@ function QuestionSheet({ gloss, pattern, submit, onClose, upgrade = false, pract
     const claimed = outcome?.correct === true && !outcome.recentlySeen;
 
     return (
-        <div className={`word-island__sheet-backdrop${keyboardOpen ? " is-keyboard" : ""}`} role="presentation" onClick={onClose}>
+        <div className={`word-island__sheet-backdrop${keyboardOpen ? " is-keyboard" : ""}`} role="presentation" onClick={close}>
             <form className="word-island__sheet" role="dialog" aria-modal="true" aria-label="佔領這一格" onSubmit={onSubmit} onClick={event => event.stopPropagation()}>
-                <button className="word-island__sheet-close" type="button" onClick={onClose} aria-label="關閉"><FiX aria-hidden="true" /></button>
+                <button className="word-island__sheet-close" type="button" onClick={close} aria-label="關閉"><FiX aria-hidden="true" /></button>
                 <p className="word-island__sheet-eyebrow">{practice ? "練習一下（答錯也不會讓島退步）" : upgrade ? "再答對一次，這塊地就升級（只有一次機會）" : "看中文，拼出英文（只有一次機會）"}</p>
                 <h2 className="word-island__sheet-gloss">{gloss}</h2>
                 {outcome && !outcome.error && !outcome.correct ? (
@@ -158,6 +173,9 @@ function QuestionSheet({ gloss, pattern, submit, onClose, upgrade = false, pract
                             className="word-island__input"
                             value={typed}
                             onChange={event => setTyped(event.target.value)}
+                            onKeyDown={onKeyDown}
+                            onCompositionStart={() => { composing.current = true; }}
+                            onCompositionEnd={() => { composing.current = false; compositionEndedAt.current = Date.now(); }}
                             autoComplete="off"
                             autoCapitalize="none"
                             autoCorrect="off"
