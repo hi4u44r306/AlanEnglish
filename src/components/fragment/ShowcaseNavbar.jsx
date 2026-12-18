@@ -4,6 +4,7 @@ import { Container, Nav, Navbar, Offcanvas } from "react-bootstrap";
 import { BiChevronRight, BiLogIn } from "react-icons/bi";
 import { Link, useNavigate } from "react-router-dom";
 import Brand from "./Brand";
+import MobileOffcanvasScrollGuard from "./MobileOffcanvasScrollGuard";
 import Menu from "../assets/img/menu.png";
 import "../assets/scss/ShowcaseNavbar.scss";
 
@@ -54,6 +55,8 @@ function ShowcaseNavbar({ nav1, nav2, nav4 }) {
     };
 
     return (
+        <>
+        <MobileOffcanvasScrollGuard />
         <Navbar
             expand="xl"
             expanded={mobileOpen}
@@ -81,6 +84,7 @@ function ShowcaseNavbar({ nav1, nav2, nav4 }) {
 
                 <Navbar.Offcanvas
                     id="showcase-navbar-offcanvas"
+                    className="ae-scroll-guarded-offcanvas"
                     aria-labelledby="showcase-navbar-offcanvas-label"
                     placement="end"
                     onHide={closeMobileMenu}
@@ -134,6 +138,7 @@ function ShowcaseNavbar({ nav1, nav2, nav4 }) {
                 </Navbar.Offcanvas>
             </Container>
         </Navbar>
+        </>
     );
 }
 

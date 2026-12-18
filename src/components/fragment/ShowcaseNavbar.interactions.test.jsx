@@ -123,3 +123,17 @@ describe("ShowcaseNavbar mobile drawer", () => {
         await waitFor(() => expect(isOpen()).toBe(true));
     });
 });
+
+describe("ShowcaseNavbar background scroll lock (phone)", () => {
+    it("regression: opening the public menu pins the page behind it so it cannot scroll, and releases it on close", async () => {
+        renderNavbar();
+        await openMenu();
+        expect(offcanvas()).toHaveClass("ae-scroll-guarded-offcanvas");
+        await waitFor(() => expect(document.body.style.position).toBe("fixed"));
+        expect(document.body).toHaveClass("ae-offcanvas-scroll-locked");
+        fireEvent.click(within(offcanvas()).getByRole("button", { name: /close/i }));
+        await waitClosed();
+        await waitFor(() => expect(document.body.style.position).toBe(""));
+        expect(document.body).not.toHaveClass("ae-offcanvas-scroll-locked");
+    });
+});

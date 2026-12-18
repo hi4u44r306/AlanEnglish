@@ -126,6 +126,17 @@ describe("GuidedTour body scroll lock", () => {
         expect(document.body.style.overflow).toBe("");
     });
 
+    it("regression: background stays locked after the menu drawer clears the body overflow", () => {
+        renderTour();
+        openTour();
+        document.body.style.removeProperty("overflow"); // drawer scroll guard cleaning up after closing
+        expect(document.body).toHaveClass("ae-tour-scroll-locked");
+        expect(document.documentElement).toHaveClass("ae-tour-scroll-locked");
+        fireEvent.click(screen.getByRole("button", { name: "跳過" }));
+        expect(document.body).not.toHaveClass("ae-tour-scroll-locked");
+        expect(document.documentElement).not.toHaveClass("ae-tour-scroll-locked");
+    });
+
     it("keeps the page locked when the tour closes on top of another layer that is still open", () => {
         renderTour();
         const drawer = document.createElement("div");
