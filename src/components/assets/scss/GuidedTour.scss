@@ -169,3 +169,10 @@
 .ae-tour-layer:focus {
   outline: none;
 }
+
+// 導覽開著時鎖住背景；選單關閉時會清掉 body 的 inline overflow，所以用獨立 class。
+html.ae-tour-scroll-locked,
+body.ae-tour-scroll-locked {
+  overflow: hidden !important;
+  overscroll-behavior: none;
+}

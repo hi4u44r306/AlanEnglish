@@ -208,7 +208,12 @@ function GuidedTour() {
         if (!activeTour) return undefined;
         const previousOverflow = document.body.style.overflow;
         document.body.style.overflow = "hidden";
+        // 選單關閉後會清掉 body 的 inline overflow；用自己的 class 鎖住，導覽開著時背景才不會跟著捲。
+        document.documentElement.classList.add("ae-tour-scroll-locked");
+        document.body.classList.add("ae-tour-scroll-locked");
         return () => {
+            document.documentElement.classList.remove("ae-tour-scroll-locked");
+            document.body.classList.remove("ae-tour-scroll-locked");
             // 從選單按「使用教學」時，選單還在關閉動畫中、body 仍是 hidden；不能把那個暫時值還原回去，
             // 否則導覽結束後整頁無法捲動。只有其他遮罩層仍開著時才維持鎖定。
             const otherLayerOpen = document.querySelector(".modal.show, .offcanvas.show, .offcanvas.showing");

@@ -127,12 +127,12 @@
 
 其他：刪除學生看不到的「好友與戰績」選單死程式碼；員工／訪客抽屜關閉鈕的名稱改為「關閉選單」。
 
-確認沒人使用的舊檔（沒有寫測試，可另外清理）：`AddMusic.jsx`、`AddMusicV2.jsx`、`LearningLevel.jsx`、`GetHW.jsx`、`WordChallenge.jsx`、`fragment/SearchBar.jsx`、`fragment/BirthdaySelect.jsx`、`fragment/BossChallengeEntry.jsx`，以及只被未使用元件引用的 `useTeamBossBattle.js`、`teamBossGameService.js`、`teamBossReceiptJournal.js`（其中 `useTeamBossBattle` 換場次時不清快取，日後重新啟用前要先修）。
+確認沒人使用的舊檔（2026-12-18 已刪除前 7 個；`WordChallenge.jsx` 與 Boss 對戰 hook／service 保留）：`AddMusic.jsx`、`AddMusicV2.jsx`、`LearningLevel.jsx`、`GetHW.jsx`、`WordChallenge.jsx`、`fragment/SearchBar.jsx`、`fragment/BirthdaySelect.jsx`、`fragment/BossChallengeEntry.jsx`，以及只被未使用元件引用的 `useTeamBossBattle.js`、`teamBossGameService.js`、`teamBossReceiptJournal.js`（其中 `useTeamBossBattle` 換場次時不清快取，日後重新啟用前要先修）。
 
 這輪看到但沒修：
 
-- 從抽屜按「使用教學」時，抽屜關閉後背景捲動鎖會被解除（員工抽屜原本就如此）。
-- 老師單字島頁讀取班級清單失敗時，「重新整理」按鈕維持停用，只能重新整理整頁。
+- ~~從抽屜按「使用教學」時，抽屜關閉後背景捲動鎖會被解除~~（2026-12-18 已修正）。
+- ~~老師單字島頁讀取班級清單失敗時，「重新整理」按鈕維持停用~~（2026-12-18 已修正）。
 - 多個服務用 `{ action, ...payload }`，payload 若帶 `action` 會蓋掉原本的動作（目前沒有呼叫端這樣做）。
 - 音檔上傳前端沒有檔案大小上限，靠後端擋。
 

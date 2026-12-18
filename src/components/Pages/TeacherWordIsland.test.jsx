@@ -102,3 +102,18 @@ test("no permitted class gives a plain message; a server error is shown and noth
     render(<TeacherWordIsland />);
     expect(await screen.findByRole("alert")).toHaveTextContent("你沒有這個班級的權限");
 });
+
+test("regression: when the class list fails to load, 重新整理 retries it instead of staying disabled", async () => {
+    service.getWordIslandReportBootstrap
+        .mockRejectedValueOnce(new Error("網路不穩，請再試一次"))
+        .mockResolvedValueOnce({ classes: ["E1"] });
+    service.getWordIslandClassOverview.mockResolvedValue(overview());
+    render(<TeacherWordIsland />);
+    await screen.findByText("網路不穩，請再試一次");
+    const refresh = screen.getByRole("button", { name: "重新整理" });
+    expect(refresh).toBeEnabled();
+    fireEvent.click(refresh);
+    await screen.findByText("王小明");
+    expect(service.getWordIslandReportBootstrap).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText("網路不穩，請再試一次")).not.toBeInTheDocument();
+});

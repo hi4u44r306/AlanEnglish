@@ -51,9 +51,11 @@ export default function TeacherWordIsland() {
     const [sort, setSort] = useState("name");
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
+    const [bootstrapAttempt, setBootstrapAttempt] = useState(0);
 
     useEffect(() => {
         let alive = true;
+        if (bootstrapAttempt > 0) { setClasses(null); setError(""); }
         getWordIslandReportBootstrap(firebaseUser)
             .then(result => {
                 if (!alive) return;
@@ -62,7 +64,7 @@ export default function TeacherWordIsland() {
             })
             .catch(reason => { if (alive) { setClasses([]); setError(reason?.message || "讀取失敗"); } });
         return () => { alive = false; };
-    }, [firebaseUser]);
+    }, [firebaseUser, bootstrapAttempt]);
 
     // 快速切換班級時，只採用最後一次的回覆，避免畫面停在 E3 卻顯示 E1 的學生；離開頁面後也不再更新。
     const request = useRef(0);
@@ -113,7 +115,7 @@ export default function TeacherWordIsland() {
                             ))}
                         </div>
                     )}
-                    <button type="button" className="twi-refresh" onClick={() => load(classCode)} disabled={loading || !classCode}><FiRefreshCw aria-hidden="true" />重新整理</button>
+                    <button type="button" className="twi-refresh" onClick={() => (classCode ? load(classCode) : setBootstrapAttempt(n => n + 1))} disabled={loading || (!classCode && !error)}><FiRefreshCw aria-hidden="true" />重新整理</button>
                 </div>
             </header>
 
